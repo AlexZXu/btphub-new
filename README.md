@@ -16,6 +16,10 @@ That's it — with no `MONGODB_URI` set, the app starts an **embedded MongoDB**
 database, copy `.env.example` to `.env.local` and set `MONGODB_URI`
 (Atlas or local) — `JWT_SECRET` should also be changed for anything public.
 
+Demo dates are relative to the day the data was seeded, so they go stale after a
+few weeks. `npm run db:reset` rebuilds the embedded database with fresh dates.
+It deletes everything in it, and refuses to run when `MONGODB_URI` is set.
+
 ### Demo accounts (password `Neighbor1!`)
 
 | Role | Email |

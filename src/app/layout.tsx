@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Outfit, Merriweather } from "next/font/google";
 import "./globals.css";
 import "./components.css";
+import "./landing.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
@@ -14,7 +15,7 @@ const merriweather = Merriweather({
 export const metadata: Metadata = {
   title: "BTPHub",
   description:
-    "Local care. Local jobs. Built for neighborhoods. Connecting families with trusted neighborhood sitters.",
+    "Find a teen babysitter in your Atlanta neighborhood, or list your own hours and rates.",
 };
 
 export default function RootLayout({

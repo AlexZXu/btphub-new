@@ -98,3 +98,9 @@ export const JobsIcon = ({ size = 60, ...p }: IconProps) => (
     <path d="M4 21.5v-2c0-3 3.6-5 8-5s8 2 8 5v2H4z" />
   </svg>
 );
+
+export const MenuIcon = ({ size = 24, ...p }: IconProps) =>
+  base(size, { strokeWidth: 2, ...p }, <path d="M4 7h16M4 12h16M4 17h16" />);
+
+export const PinIcon = ({ size = 24, ...p }: IconProps) =>
+  base(size, p, <><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>);

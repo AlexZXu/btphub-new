@@ -1,17 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import FormPageShell from "@/components/FormPageShell";
 
 const LABEL_STYLE: React.CSSProperties = { fontSize: 17, fontWeight: 500, color: "#333" };
 
-export default function RequestNeighborhoodPage() {
+function RequestNeighborhoodForm() {
+  const params = useSearchParams();
   const [form, setForm] = useState({
     email: "",
-    neighborhoodName: "",
+    neighborhoodName: params.get("name") ?? "",
     city: "",
-    zip: "",
+    zip: params.get("zip") ?? "",
     state: "",
     comments: "",
   });
@@ -83,5 +85,13 @@ export default function RequestNeighborhoodPage() {
         </Link>
       </div>
     </FormPageShell>
+  );
+}
+
+export default function RequestNeighborhoodPage() {
+  return (
+    <Suspense>
+      <RequestNeighborhoodForm />
+    </Suspense>
   );
 }

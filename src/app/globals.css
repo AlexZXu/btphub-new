@@ -26,6 +26,7 @@
   --surface: #f6f6f6;
   --surface-soft: #fcfcfc;
   --canvas: #ececec;
+  --warm: #f6f3ec;
   --border: #e2e2e2;
   --border-soft: #e7e7e7;
   --border-ctrl: #e0e0e0;
@@ -33,6 +34,9 @@
   --border-form: #c6cbd1;
 
   /* Text */
+  --ink: #1c1e1a;
+  --forest: #2f4b2f;
+  --link: #49751d;
   --text-muted: #767676;
   --text-soft: #8c8c8c;
 

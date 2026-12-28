@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import dayjs from "dayjs";
 import {
   User,
   State,
@@ -8,14 +9,254 @@ import {
   Availability,
   Booking,
   InfoRequest,
+  type IBooking,
+  type ICustomer,
+  type IProvider,
 } from "@/models";
+import { SERVICE_TYPES } from "@/lib/constants";
 
 const DEMO_PASSWORD = "Neighbor1!";
+
+// Every date below is relative to the day the seed runs. Fixed dates left the
+// demo with no openings and no upcoming bookings once they had passed.
+const iso = (offsetDays: number) => dayjs().add(offsetDays, "day").format("YYYY-MM-DD");
+
+/** The given weekday (0 = Sunday), `weeks` away: 0 is the next one after today, -1 the one before that. */
+function onWeekday(weekday: number, weeks: number): string {
+  const daysAhead = ((weekday - dayjs().day() + 6) % 7) + 1;
+  return iso(daysAhead + weeks * 7);
+}
+
+const birthdayFor = (age: number, monthsPast: number) =>
+  dayjs().subtract(age, "year").subtract(monthsPast, "month").format("YYYY-MM-DD");
+
+type Hours = [weekday: number, startTime: string, endTime: string, repeats?: "weekly" | "biweekly"];
+
+interface SitterSeed {
+  name: [first: string, last: string];
+  street: string;
+  age: number;
+  years: number; // babysitting experience
+  bio: string;
+  rates: [kid1: number, kids2: number, pet1?: number, pets2?: number];
+  hours: Hours[];
+}
+
+interface NeighborhoodSeed {
+  name: string;
+  families: [first: string, last: string, street: string][];
+  sitters: SitterSeed[];
+}
+
+const CAST: NeighborhoodSeed[] = [
+  {
+    name: "Virginia-Highland",
+    families: [
+      ["Alex", "Xu", "742 Virginia Ave NE"],
+      ["Maya", "Rodriguez", "120 St. Charles Ave NE"],
+      ["Lucy", "Park", "455 Amsterdam Ave NE"],
+      ["Nick", "Smith", "89 Greenwood Ave NE"],
+      ["Ethan", "King", "310 Barnett St NE"],
+      ["Ava", "Miller", "17 Rosedale Rd NE"],
+      ["Leo", "Tran", "260 Ponce de Leon Pl NE"],
+    ],
+    sitters: [
+      {
+        name: ["Jake", "Thompson"], street: "335 Drewry St NE", age: 16, years: 2,
+        bio: "Hi neighbors! I'm a junior at Midtown High School and I've been babysitting for families on our street for two years. CPR certified, happy to help with homework, and great with pets too.",
+        rates: [15, 18, 8, 12],
+        hours: [[2, "15:30", "18:00"], [4, "16:00", "19:00"], [6, "10:00", "13:00"], [6, "17:00", "22:00"]],
+      },
+      {
+        name: ["Sofia", "Martinez"], street: "128 Los Angeles Ave NE", age: 16, years: 2,
+        bio: "Sophomore at Midtown High, weekend and evening sitter. I love arts and crafts and can help with Spanish homework.",
+        rates: [15, 18],
+        hours: [[1, "16:00", "19:00"], [3, "16:00", "19:00"], [6, "17:00", "22:30"]],
+      },
+      {
+        name: ["Ava", "Chen"], street: "214 N Highland Ave NE", age: 15, years: 1,
+        bio: "Freshman who loves board games and baking with kids. Weekend afternoons are my specialty.",
+        rates: [14, 17],
+        hours: [[6, "09:00", "14:00"], [0, "13:00", "17:00"]],
+      },
+      {
+        name: ["Liam", "Walker"], street: "88 Lanier Blvd NE", age: 16, years: 2,
+        bio: "Soccer coach's assistant and experienced with energetic kids. Happy to walk to any home in the neighborhood.",
+        rates: [16, 19, 9],
+        hours: [[3, "17:00", "20:00"], [5, "17:00", "22:00"]],
+      },
+      {
+        name: ["Mia", "Patel"], street: "512 Brookridge Dr NE", age: 15, years: 1,
+        bio: "Piano player and patient homework helper. Fridays after school work great for me.",
+        rates: [14, 16],
+        hours: [[5, "15:00", "19:00"], [6, "10:00", "14:00"]],
+      },
+      {
+        name: ["Noah", "Kim"], street: "77 Arcadia Ave NE", age: 17, years: 4,
+        bio: "Senior with three younger siblings, so I've been on kid duty my whole life. First aid certified.",
+        rates: [17, 20, 10, 14],
+        hours: [[0, "12:00", "18:00"], [1, "16:00", "18:30"], [5, "18:00", "23:00"]],
+      },
+      {
+        name: ["Emma", "Davis"], street: "402 Hudson Dr NE", age: 16, years: 2,
+        bio: "Thursday evening sitter. I bring my own craft kit and leave the kitchen cleaner than I found it.",
+        rates: [15, 18],
+        hours: [[4, "16:00", "20:00"]],
+      },
+    ],
+  },
+  {
+    name: "Inman Park",
+    families: [
+      ["Priya", "Shah", "884 Edgewood Ave NE"],
+      ["Tom", "Becker", "71 Spruce St NE"],
+      ["Dana", "Whitfield", "190 Elizabeth St NE"],
+      ["Marcus", "Hill", "46 Druid Cir NE"],
+    ],
+    sitters: [
+      {
+        name: ["Chloe", "Bennett"], street: "203 Hurt St NE", age: 17, years: 3,
+        bio: "I run the craft table at the spring festival every year. Good with toddlers and bedtime.",
+        rates: [17, 20],
+        hours: [[2, "16:00", "19:00"], [5, "18:00", "22:30"], [6, "17:00", "22:00"]],
+      },
+      {
+        name: ["Owen", "Grant"], street: "57 Waverly Way NE", age: 15, years: 1,
+        bio: "I walk three dogs on my block already and can help with math homework.",
+        rates: [14, 17, 9, 13],
+        hours: [[1, "15:30", "18:00"], [3, "15:30", "18:00"], [0, "10:00", "15:00"]],
+      },
+      {
+        name: ["Zoe", "Alvarez"], street: "118 Austin Ave NE", age: 16, years: 2,
+        bio: "Swim team, lifeguard certified. I like getting kids outside.",
+        rates: [16, 19],
+        hours: [[4, "16:00", "19:30"], [6, "09:00", "13:00"]],
+      },
+    ],
+  },
+  {
+    name: "Grant Park",
+    families: [
+      ["Renee", "Coleman", "512 Cherokee Ave SE"],
+      ["Will", "Novak", "655 Ormond St SE"],
+      ["Anita", "Desai", "408 Oakland Ave SE"],
+    ],
+    sitters: [
+      {
+        name: ["Isaiah", "Brooks"], street: "340 Grant St SE", age: 17, years: 3,
+        bio: "Oldest of four. I cook a solid mac and cheese and know every trail in the park.",
+        rates: [16, 20, 10],
+        hours: [[3, "16:00", "20:00"], [5, "17:30", "22:30"], [0, "13:00", "18:00"]],
+      },
+      {
+        name: ["Lena", "Fischer"], street: "729 Hill St SE", age: 14, years: 1,
+        bio: "Red Cross babysitting course last summer. I'm best with kids 4 and up.",
+        rates: [12, 15],
+        hours: [[2, "15:30", "18:00"], [4, "15:30", "18:00"]],
+      },
+      {
+        name: ["Nadia", "Rahman"], street: "281 Sydney St SE", age: 16, years: 2,
+        bio: "I tutor reading at the library and always bring a stack of picture books.",
+        rates: [15, 18],
+        hours: [[1, "16:00", "19:00"], [6, "16:00", "21:30"]],
+      },
+    ],
+  },
+  {
+    name: "Kirkwood",
+    families: [
+      ["Jess", "Moreno", "1840 Hosea L Williams Dr SE"],
+      ["Paul", "Everett", "92 Howard St NE"],
+      ["Keisha", "Lawson", "215 Murray Hill Ave NE"],
+    ],
+    sitters: [
+      {
+        name: ["Caleb", "Wright"], street: "134 Warren St NE", age: 16, years: 2,
+        bio: "Drummer and patient teacher. I have two little cousins I watch most Sundays.",
+        rates: [14, 17],
+        hours: [[2, "16:00", "19:00"], [5, "17:00", "21:30"]],
+      },
+      {
+        name: ["Harper", "Quinn"], street: "61 Clay St SE", age: 15, years: 1,
+        bio: "Cat person who also likes dogs. Free most weekend mornings.",
+        rates: [13, 16, 8, 11],
+        hours: [[6, "08:30", "13:00"], [0, "09:00", "13:00"]],
+      },
+    ],
+  },
+  {
+    name: "Candler Park",
+    families: [
+      ["Sam", "Osborne", "1452 McLendon Ave NE"],
+      ["Grace", "Liu", "377 Oakdale Rd NE"],
+    ],
+    sitters: [
+      {
+        name: ["Theo", "Marsh"], street: "508 Clifton Rd NE", age: 17, years: 4,
+        bio: "Eagle Scout and first aid certified. I can do school pickup on foot.",
+        rates: [17, 21],
+        hours: [[1, "14:45", "18:00"], [3, "14:45", "18:00"], [6, "17:30", "22:30"]],
+      },
+      {
+        name: ["Ivy", "Nolan"], street: "266 Mell Ave NE", age: 15, years: 1,
+        bio: "I love puzzles, chalk drawing and making up scavenger hunts.",
+        rates: [13, 16],
+        hours: [[4, "15:30", "18:30"], [0, "12:00", "17:00", "biweekly"]],
+      },
+    ],
+  },
+  {
+    name: "Morningside/Lenox Park",
+    families: [
+      ["Hannah", "Weiss", "1201 E Rock Springs Rd NE"],
+      ["Andre", "Fulton", "844 Wildwood Rd NE"],
+      ["Mei", "Tanaka", "1033 Cumberland Rd NE"],
+    ],
+    sitters: [
+      {
+        name: ["Eli", "Rosen"], street: "967 Plymouth Rd NE", age: 16, years: 2,
+        bio: "Chess club and flag football. Good with brothers who need to burn off energy.",
+        rates: [16, 20],
+        hours: [[2, "16:00", "19:00"], [5, "18:00", "22:00"]],
+      },
+      {
+        name: ["Nora", "Castillo"], street: "1318 Lanier Pl NE", age: 17, years: 3,
+        bio: "Bilingual in Spanish and English. Three years of regular Wednesday sits.",
+        rates: [17, 20, 10],
+        hours: [[3, "15:30", "19:00"], [6, "11:00", "16:00"]],
+      },
+    ],
+  },
+  {
+    name: "Midtown",
+    families: [
+      ["Chris", "Dalton", "77 12th St NE"],
+      ["Yara", "Haddad", "905 Juniper St NE"],
+    ],
+    sitters: [
+      {
+        name: ["Simone", "Price"], street: "250 8th St NE", age: 17, years: 3,
+        bio: "Theater kid. I do every voice when I read out loud.",
+        rates: [18, 22],
+        hours: [[4, "16:30", "20:00"], [5, "18:00", "23:00"]],
+      },
+      {
+        name: ["Diego", "Ramos"], street: "811 Argonne Ave NE", age: 16, years: 1,
+        bio: "I dog-sit for half my building and I'm saving up for a camera.",
+        rates: [15, 18, 9, 13],
+        hours: [[1, "16:00", "19:00"], [0, "10:00", "16:00"]],
+      },
+    ],
+  },
+];
 
 /** Seed demo data on first run against an empty database. */
 export async function seedIfEmpty(): Promise<void> {
   if (await User.exists({})) return;
+  await seedDemoData();
+}
 
+export async function seedDemoData(): Promise<void> {
   const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
 
   await State.insertMany([
@@ -64,7 +305,7 @@ export async function seedIfEmpty(): Promise<void> {
     { name: "Chastain Park", city: "Atlanta", stateCode: "GA", zip: "30327" },
     { name: "Summerhill", city: "Atlanta", stateCode: "GA", zip: "30315" },
   ]);
-  const homeNbh = nbhs[0]; // Virginia-Highland — the demo cast's neighborhood
+  const nbhByName = new Map(nbhs.map((n) => [n.name, n]));
 
   await User.create({
     email: "admin@btphub.com",
@@ -75,220 +316,131 @@ export async function seedIfEmpty(): Promise<void> {
     emailConfirmed: true,
   });
 
-  async function mkCustomer(first: string, last: string, street: string) {
-    const user = await User.create({
-      email: `${first}.${last}@email.com`.toLowerCase().replace(/ /g, ""),
+  const mkUser = (first: string, last: string, role: "customer" | "provider") =>
+    User.create({
+      email: `${first}.${last}@email.com`.toLowerCase(),
       passwordHash: hash,
       firstName: first,
       lastName: last,
-      role: "customer",
+      role,
       emailConfirmed: true,
     });
-    return Customer.create({
-      user: user._id,
-      neighborhood: homeNbh._id,
-      streetAddress: street,
-      city: "Atlanta",
-      zip: "30306",
-      status: "active",
-    });
+
+  // Keyed by full name so the bookings below read like a list.
+  const families = new Map<string, ICustomer>();
+  const sitters = new Map<string, IProvider>();
+
+  for (const group of CAST) {
+    const nbh = nbhByName.get(group.name)!;
+    const home = { neighborhood: nbh._id, city: nbh.city, zip: nbh.zip, status: "active" as const };
+
+    for (const [first, last, street] of group.families) {
+      const user = await mkUser(first, last, "customer");
+      families.set(`${first} ${last}`, await Customer.create({ ...home, user: user._id, streetAddress: street }));
+    }
+
+    for (const [i, s] of group.sitters.entries()) {
+      const user = await mkUser(s.name[0], s.name[1], "provider");
+      const provider = await Provider.create({
+        ...home,
+        user: user._id,
+        streetAddress: s.street,
+        birthday: birthdayFor(s.age, (i % 9) + 1),
+        bio: s.bio,
+        phone: "(404) 555-0142",
+        startDate: dayjs().subtract(s.years, "year").subtract(3, "month").format("YYYY-MM-DD"),
+        rates: s.rates.map((rate, j) => ({ serviceType: SERVICE_TYPES[j], rate })),
+      });
+      sitters.set(s.name.join(" "), provider);
+
+      // Hours start 10 weeks back so the past bookings fall inside them too.
+      await Availability.insertMany(
+        s.hours.map(([weekday, startTime, endTime, repeats = "weekly"]) => ({
+          provider: provider._id,
+          kind: "recurring",
+          weekday,
+          repeats,
+          startDate: iso(-70),
+          endDate: iso(365),
+          startTime,
+          endTime,
+        })),
+      );
+    }
   }
 
-  async function mkProvider(
-    first: string,
-    last: string,
-    street: string,
-    birthday: string,
-    bio: string,
-    rates: { serviceType: string; rate: number }[],
-    email?: string,
-  ) {
-    const user = await User.create({
-      email: email ?? `${first}.${last}@email.com`.toLowerCase().replace(/ /g, ""),
-      passwordHash: hash,
-      firstName: first,
-      lastName: last,
-      role: "provider",
-      emailConfirmed: true,
-    });
-    return Provider.create({
-      user: user._id,
-      neighborhood: homeNbh._id,
-      streetAddress: street,
-      city: "Atlanta",
-      zip: "30306",
-      birthday,
-      bio,
-      phone: "(404) 555-0142",
-      startDate: "2024-03-02",
-      status: "active",
-      rates,
-    });
-  }
-
-  // Customers
-  const alex = await mkCustomer("Alex", "Xu", "742 Virginia Ave NE");
-  const maya = await mkCustomer("Maya", "Rodriguez", "120 St. Charles Ave NE");
-  const lucy = await mkCustomer("Lucy", "Park", "455 Amsterdam Ave NE");
-  const nick = await mkCustomer("Nick", "Smith", "89 Greenwood Ave NE");
-  const ethan = await mkCustomer("Ethan", "King", "310 Barnett St NE");
-  const avaM = await mkCustomer("Ava", "Miller", "17 Rosedale Rd NE");
-  const leo = await mkCustomer("Leo", "Tran", "260 Ponce de Leon Pl NE");
-
-  // Providers (ages match the find-a-babysitter list as of Sep 2026)
-  const jake = await mkProvider(
-    "Jake",
-    "Thompson",
-    "335 Drewry St NE",
-    "2010-06-14",
-    "Hi neighbors! I'm a junior at Midtown High School and I've been babysitting for families on our street for two years. CPR certified, happy to help with homework, and great with pets too.",
-    [
-      { serviceType: "1 Kid", rate: 15 },
-      { serviceType: "2 Kids", rate: 18 },
-      { serviceType: "1 Pet", rate: 8 },
-    ],
-  );
-  const sofia = await mkProvider(
-    "Sofia",
-    "Martinez",
-    "128 Los Angeles Ave NE",
-    "2010-02-20",
-    "Sophomore at Midtown High, weekend and evening sitter. I love arts and crafts and can help with Spanish homework.",
-    [
-      { serviceType: "1 Kid", rate: 15 },
-      { serviceType: "2 Kids", rate: 18 },
-    ],
-  );
-  const avaC = await mkProvider(
-    "Ava",
-    "Chen",
-    "214 N Highland Ave NE",
-    "2011-04-02",
-    "Freshman who loves board games and baking with kids. Weekend afternoons are my specialty.",
-    [
-      { serviceType: "1 Kid", rate: 14 },
-      { serviceType: "2 Kids", rate: 17 },
-    ],
-  );
-  const liam = await mkProvider(
-    "Liam",
-    "Walker",
-    "88 Lanier Blvd NE",
-    "2010-09-30",
-    "Soccer coach's assistant and experienced with energetic kids. Happy to walk to any home in the neighborhood.",
-    [
-      { serviceType: "1 Kid", rate: 16 },
-      { serviceType: "2 Kids", rate: 19 },
-    ],
-  );
-  const mia = await mkProvider(
-    "Mia",
-    "Patel",
-    "512 Brookridge Dr NE",
-    "2011-01-12",
-    "Piano player and patient homework helper. Fridays after school work great for me.",
-    [
-      { serviceType: "1 Kid", rate: 14 },
-      { serviceType: "2 Kids", rate: 16 },
-    ],
-  );
-  const noah = await mkProvider(
-    "Noah",
-    "Kim",
-    "77 Arcadia Ave NE",
-    "2009-08-25",
-    "Senior with three younger siblings — I've been on kid duty my whole life. First aid certified.",
-    [
-      { serviceType: "1 Kid", rate: 17 },
-      { serviceType: "2 Kids", rate: 20 },
-    ],
-  );
-  const emma = await mkProvider(
-    "Emma",
-    "Davis",
-    "402 Hudson Dr NE",
-    "2010-11-08",
-    "Reliable Thursday-evening sitter. I bring my own craft kit and always leave the kitchen cleaner than I found it.",
-    [
-      { serviceType: "1 Kid", rate: 15 },
-      { serviceType: "2 Kids", rate: 18 },
-    ],
-  );
-
-  // Availability rules
-  const avail = (
-    provider: typeof jake,
-    kind: "recurring" | "oneTime" | "exclusion",
-    rest: Record<string, unknown>,
-  ) => ({ provider: provider._id, kind, ...rest });
-
+  const jake = sitters.get("Jake Thompson")!;
   await Availability.insertMany([
-    // Jake — matches the reference designs
-    avail(jake, "recurring", { weekday: 2, repeats: "weekly", startDate: "2026-09-01", endDate: "2026-12-15", startTime: "15:30", endTime: "18:00" }),
-    avail(jake, "recurring", { weekday: 6, repeats: "weekly", startDate: "2026-09-05", endDate: "2026-12-19", startTime: "10:00", endTime: "13:00" }),
-    avail(jake, "recurring", { weekday: 4, repeats: "weekly", startDate: "2026-10-01", endDate: "2026-11-26", startTime: "16:00", endTime: "19:00" }),
-    avail(jake, "oneTime", { date: "2026-09-18", startTime: "17:00", endTime: "20:00" }),
-    avail(jake, "exclusion", { date: "2026-11-24", startTime: "15:30", endTime: "18:00" }),
-    // The rest of the roster, so Find a Babysitter has real matches
-    avail(sofia, "recurring", { weekday: 1, repeats: "weekly", startDate: "2026-09-01", endDate: "2026-12-21", startTime: "16:00", endTime: "19:00" }),
-    avail(sofia, "recurring", { weekday: 3, repeats: "weekly", startDate: "2026-09-02", endDate: "2026-12-16", startTime: "16:00", endTime: "19:00" }),
-    avail(avaC, "recurring", { weekday: 6, repeats: "weekly", startDate: "2026-09-05", endDate: "2026-12-19", startTime: "09:00", endTime: "14:00" }),
-    avail(avaC, "recurring", { weekday: 0, repeats: "weekly", startDate: "2026-09-06", endDate: "2026-12-20", startTime: "13:00", endTime: "17:00" }),
-    avail(liam, "recurring", { weekday: 3, repeats: "weekly", startDate: "2026-09-02", endDate: "2026-12-16", startTime: "17:00", endTime: "20:00" }),
-    avail(mia, "recurring", { weekday: 5, repeats: "weekly", startDate: "2026-09-04", endDate: "2026-12-18", startTime: "15:00", endTime: "19:00" }),
-    avail(mia, "recurring", { weekday: 6, repeats: "weekly", startDate: "2026-09-05", endDate: "2026-12-19", startTime: "10:00", endTime: "14:00" }),
-    avail(noah, "recurring", { weekday: 0, repeats: "weekly", startDate: "2026-09-06", endDate: "2026-12-20", startTime: "12:00", endTime: "18:00" }),
-    avail(noah, "recurring", { weekday: 1, repeats: "weekly", startDate: "2026-09-07", endDate: "2026-12-14", startTime: "16:00", endTime: "18:30" }),
-    avail(emma, "recurring", { weekday: 4, repeats: "weekly", startDate: "2026-09-03", endDate: "2026-12-17", startTime: "16:00", endTime: "20:00" }),
+    { provider: jake._id, kind: "oneTime", date: onWeekday(3, 1), startTime: "17:00", endTime: "20:00" },
+    { provider: jake._id, kind: "exclusion", date: onWeekday(2, 3), startTime: "15:30", endTime: "18:00" },
   ]);
 
-  // Bookings
-  type CustomerDoc = typeof alex;
-  type ProviderDoc = typeof jake;
   const booking = (
-    customer: CustomerDoc,
-    provider: ProviderDoc,
+    family: string,
+    sitter: string,
     date: string,
     startTime: string,
     endTime: string,
-    status: "pending" | "accepted" | "cancelled",
+    status: IBooking["status"] = "accepted",
     serviceCategory = "1 Kid",
-  ) => ({
-    customer: customer._id,
-    provider: provider._id,
-    neighborhood: homeNbh._id,
-    date,
-    startTime,
-    endTime,
-    status,
-    serviceCategory,
-  });
+  ) => {
+    const customer = families.get(family)!;
+    return {
+      customer: customer._id,
+      provider: sitters.get(sitter)!._id,
+      neighborhood: customer.neighborhood,
+      date,
+      startTime,
+      endTime,
+      status,
+      serviceCategory,
+    };
+  };
 
   await Booking.insertMany([
-    // Alex's month (customer view)
-    booking(alex, sofia, "2026-09-09", "16:00", "18:00", "accepted"),
-    booking(alex, mia, "2026-09-12", "11:00", "14:00", "accepted", "2 Kids"),
-    booking(alex, jake, "2026-09-18", "17:00", "20:00", "accepted"),
-    booking(alex, noah, "2026-09-21", "16:00", "18:30", "accepted"),
-    booking(alex, liam, "2026-09-23", "17:00", "19:30", "accepted"),
-    booking(alex, avaC, "2026-09-27", "14:00", "17:00", "accepted", "2 Kids"),
-    booking(alex, liam, "2026-09-30", "18:00", "21:00", "pending"),
-    booking(alex, avaC, "2026-08-22", "13:00", "16:00", "accepted"),
-    booking(alex, sofia, "2026-08-11", "15:30", "18:00", "accepted"),
-    booking(alex, mia, "2026-08-06", "17:00", "19:00", "accepted"),
-    booking(alex, noah, "2026-08-30", "12:00", "15:00", "cancelled"),
-    // Jake's month (provider view)
-    booking(maya, jake, "2026-09-09", "16:00", "18:00", "accepted"),
-    booking(nick, jake, "2026-09-22", "16:00", "18:00", "accepted"),
-    booking(avaM, jake, "2026-09-26", "10:00", "13:00", "accepted", "2 Kids"),
-    booking(leo, jake, "2026-09-29", "15:30", "18:00", "accepted"),
-    booking(ethan, jake, "2026-09-27", "14:00", "17:00", "pending"),
-    booking(maya, jake, "2026-09-30", "18:00", "21:00", "pending"),
-    booking(nick, jake, "2026-10-03", "09:00", "12:00", "pending"),
-    booking(lucy, jake, "2026-10-04", "13:00", "16:00", "pending", "2 Kids"),
-    booking(nick, jake, "2026-08-22", "13:00", "16:00", "accepted"),
-    booking(maya, jake, "2026-08-11", "15:30", "18:00", "accepted"),
-    booking(lucy, jake, "2026-08-28", "17:00", "20:00", "cancelled"),
+    // Alex (family demo login)
+    booking("Alex Xu", "Sofia Martinez", onWeekday(3, 0), "16:00", "18:00"),
+    booking("Alex Xu", "Mia Patel", onWeekday(6, 0), "11:00", "14:00", "accepted", "2 Kids"),
+    booking("Alex Xu", "Jake Thompson", onWeekday(6, 1), "17:30", "21:30"),
+    booking("Alex Xu", "Noah Kim", onWeekday(1, 2), "16:00", "18:30"),
+    booking("Alex Xu", "Ava Chen", onWeekday(0, 3), "14:00", "17:00", "accepted", "2 Kids"),
+    booking("Alex Xu", "Liam Walker", onWeekday(5, 1), "18:00", "21:00", "pending"),
+    booking("Alex Xu", "Emma Davis", onWeekday(4, 2), "17:00", "20:00", "pending", "2 Kids"),
+    booking("Alex Xu", "Noah Kim", onWeekday(5, 2), "18:30", "22:00", "denied"),
+    booking("Alex Xu", "Sofia Martinez", onWeekday(6, -2), "18:00", "22:00"),
+    booking("Alex Xu", "Jake Thompson", onWeekday(2, -3), "15:30", "18:00"),
+    booking("Alex Xu", "Mia Patel", onWeekday(5, -4), "15:30", "18:30"),
+    booking("Alex Xu", "Ava Chen", onWeekday(6, -6), "09:30", "12:30", "accepted", "2 Kids"),
+    booking("Alex Xu", "Noah Kim", onWeekday(0, -7), "12:00", "15:00"),
+    booking("Alex Xu", "Liam Walker", onWeekday(3, -5), "17:00", "19:30", "cancelled"),
+    // Jake (sitter demo login)
+    booking("Maya Rodriguez", "Jake Thompson", onWeekday(2, 0), "15:30", "18:00"),
+    booking("Nick Smith", "Jake Thompson", onWeekday(4, 0), "16:00", "18:30"),
+    booking("Ava Miller", "Jake Thompson", onWeekday(6, 0), "10:00", "13:00", "accepted", "2 Kids"),
+    booking("Leo Tran", "Jake Thompson", onWeekday(2, 2), "15:30", "18:00", "accepted", "1 Pet"),
+    booking("Ethan King", "Jake Thompson", onWeekday(6, 0), "17:00", "21:00", "pending"),
+    booking("Maya Rodriguez", "Jake Thompson", onWeekday(4, 1), "16:00", "19:00", "pending"),
+    booking("Lucy Park", "Jake Thompson", onWeekday(6, 2), "10:00", "13:00", "pending", "2 Kids"),
+    booking("Nick Smith", "Jake Thompson", onWeekday(6, -2), "10:00", "13:00"),
+    booking("Maya Rodriguez", "Jake Thompson", onWeekday(4, -3), "16:00", "19:00"),
+    booking("Leo Tran", "Jake Thompson", onWeekday(2, -5), "15:30", "17:30", "accepted", "1 Pet"),
+    booking("Ava Miller", "Jake Thompson", onWeekday(6, -7), "17:00", "21:30", "accepted", "2 Kids"),
+    booking("Lucy Park", "Jake Thompson", onWeekday(6, -4), "10:00", "12:00", "cancelled"),
+    // Other neighborhoods
+    booking("Priya Shah", "Chloe Bennett", onWeekday(5, 0), "18:30", "22:00", "accepted", "2 Kids"),
+    booking("Tom Becker", "Owen Grant", onWeekday(3, -2), "15:30", "17:30", "accepted", "1 Pet"),
+    booking("Dana Whitfield", "Zoe Alvarez", onWeekday(6, -3), "09:00", "12:00"),
+    booking("Marcus Hill", "Chloe Bennett", onWeekday(6, -5), "17:30", "21:30"),
+    booking("Renee Coleman", "Isaiah Brooks", onWeekday(5, -2), "18:00", "22:00", "accepted", "2 Kids"),
+    booking("Will Novak", "Nadia Rahman", onWeekday(1, -4), "16:00", "18:30"),
+    booking("Anita Desai", "Lena Fischer", onWeekday(4, 0), "15:30", "17:30"),
+    booking("Jess Moreno", "Caleb Wright", onWeekday(5, -3), "17:30", "21:00"),
+    booking("Paul Everett", "Harper Quinn", onWeekday(0, -2), "09:00", "12:00", "accepted", "2 Pets"),
+    booking("Sam Osborne", "Theo Marsh", onWeekday(1, -2), "14:45", "17:30", "accepted", "2 Kids"),
+    booking("Grace Liu", "Theo Marsh", onWeekday(6, 1), "18:00", "22:00"),
+    booking("Hannah Weiss", "Nora Castillo", onWeekday(3, -3), "15:30", "18:30"),
+    booking("Mei Tanaka", "Eli Rosen", onWeekday(5, -6), "18:00", "21:30", "accepted", "2 Kids"),
+    booking("Yara Haddad", "Simone Price", onWeekday(4, -2), "17:00", "20:00"),
   ]);
 
   await InfoRequest.insertMany([

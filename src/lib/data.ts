@@ -20,7 +20,8 @@ import {
   IInfoRequest,
 } from "@/models";
 import { shortenName } from "@/lib/format";
-import { expandProviderSchedule } from "@/lib/schedule";
+import { expandProviderSchedule, expandRules, type ScheduleSlot } from "@/lib/schedule";
+import { CARE_NEEDS, type CareNeed } from "@/lib/constants";
 import type { CalEvent } from "@/components/CalendarMonth";
 
 export type BookingScope = "upcoming" | "past" | "pending" | "cancelled";
@@ -147,6 +148,120 @@ export const listNeighborhoods = cache(async (): Promise<NeighborhoodRow[]> => {
     memberCount: (cc.get(String(n._id)) ?? 0) + (pc.get(String(n._id)) ?? 0),
     providerCount: pc.get(String(n._id)) ?? 0,
   }));
+});
+
+export interface NeighborhoodSummary {
+  id: string;
+  name: string;
+  city: string;
+  stateCode: string;
+  zip: string;
+  sitterCount: number;
+  familyCount: number;
+  /** Hourly range for one kid across the neighborhood's sitters. */
+  rateMin: number | null;
+  rateMax: number | null;
+  /** The next 7 days, and whether any sitter still has hours free. */
+  week: { date: string; open: boolean }[];
+  /** How many sitters fit each kind of care over the next two weeks. */
+  needs: Record<CareNeed, number>;
+}
+
+function slotFitsNeed(need: CareNeed, slot: ScheduleSlot): boolean {
+  const weekday = dayjs(slot.date).day();
+  switch (need) {
+    case "after-school":
+      return weekday >= 1 && weekday <= 5 && slot.startTime < "17:00" && slot.endTime > "15:30";
+    case "date-night":
+      return (weekday === 5 || weekday === 6) && slot.endTime >= "21:00";
+    case "weekends":
+      return weekday === 0 || weekday === 6;
+    default:
+      return true;
+  }
+}
+
+/**
+ * Neighborhood totals for the public pages. Sitters are teenagers, so nothing
+ * here may identify one: no names, photos, ages or individual schedules.
+ */
+export const getNeighborhoodSummaries = cache(async (): Promise<NeighborhoodSummary[]> => {
+  await dbConnect();
+  const from = dayjs().format("YYYY-MM-DD");
+  const to = dayjs().add(13, "day").format("YYYY-MM-DD");
+  const now = dayjs().format("HH:mm");
+  const next7 = Array.from({ length: 7 }, (_, i) => dayjs().add(i, "day").format("YYYY-MM-DD"));
+
+  const [nbhs, providers, families, bookings] = await Promise.all([
+    Neighborhood.find().sort({ name: 1 }).lean<INeighborhood[]>(),
+    Provider.find({ status: "active" }).select("neighborhood rates").lean<IProvider[]>(),
+    Customer.aggregate<{ _id: unknown; n: number }>([
+      { $match: { status: "active" } },
+      { $group: { _id: "$neighborhood", n: { $sum: 1 } } },
+    ]),
+    Booking.find({ status: { $in: ["pending", "accepted"] }, date: { $gte: from, $lte: to } })
+      .select("provider date startTime endTime")
+      .lean<IBooking[]>(),
+  ]);
+  const rules = await Availability.find({ provider: { $in: providers.map((p) => p._id) } }).lean<IAvailability[]>();
+  const familyCounts = new Map(families.map((f) => [String(f._id), f.n]));
+
+  const sitters = providers.map((p) => {
+    const id = String(p._id);
+    const booked = bookings.filter((b) => String(b.provider) === id);
+    const open = expandRules(rules.filter((r) => String(r.provider) === id), from, to).filter(
+      (s) =>
+        !(s.date === from && s.endTime <= now) &&
+        !booked.some((b) => b.date === s.date && b.startTime < s.endTime && b.endTime > s.startTime),
+    );
+    const rateFor = (type: string) => p.rates?.find((r) => r.serviceType === type)?.rate;
+    const sitsKids = rateFor("1 Kid") !== undefined || rateFor("2 Kids") !== undefined;
+    const sitsPets = rateFor("1 Pet") !== undefined || rateFor("2 Pets") !== undefined;
+    return {
+      neighborhood: String(p.neighborhood),
+      kidRate: rateFor("1 Kid"),
+      openDates: new Set(open.map((s) => s.date)),
+      fits: (need: CareNeed) =>
+        need === "babysitting" ? sitsKids : need === "pets" ? sitsPets : sitsKids && open.some((s) => slotFitsNeed(need, s)),
+    };
+  });
+
+  return nbhs.map((n) => {
+    const local = sitters.filter((s) => s.neighborhood === String(n._id));
+    // With a single sitter, a rate or an open day would describe that one person.
+    const shareable = local.length > 1 ? local : [];
+    const rates = shareable.flatMap((s) => s.kidRate ?? []);
+    return {
+      id: String(n._id),
+      name: n.name,
+      city: n.city,
+      stateCode: n.stateCode,
+      zip: n.zip,
+      sitterCount: local.length,
+      familyCount: familyCounts.get(String(n._id)) ?? 0,
+      rateMin: rates.length ? Math.min(...rates) : null,
+      rateMax: rates.length ? Math.max(...rates) : null,
+      week: next7.map((date) => ({ date, open: shareable.some((s) => s.openDates.has(date)) })),
+      needs: Object.fromEntries(
+        CARE_NEEDS.map(({ key }) => [key, local.filter((s) => s.fits(key)).length]),
+      ) as Record<CareNeed, number>,
+    };
+  });
+});
+
+/** Site-wide totals for the homepage, counted from the database. */
+export const getPublicStats = cache(async () => {
+  const summaries = await getNeighborhoodSummaries();
+  const sits = await Booking.countDocuments({ status: "accepted", date: { $lt: dayjs().format("YYYY-MM-DD") } });
+  const staffed = summaries.filter((n) => n.sitterCount > 0);
+  const rates = staffed.flatMap((n) => [n.rateMin ?? [], n.rateMax ?? []].flat());
+  return {
+    neighborhoods: staffed.length,
+    sitters: staffed.reduce((sum, n) => sum + n.sitterCount, 0),
+    sits,
+    rateMin: rates.length ? Math.min(...rates) : null,
+    rateMax: rates.length ? Math.max(...rates) : null,
+  };
 });
 
 export const listStates = cache(async (): Promise<IState[]> => {

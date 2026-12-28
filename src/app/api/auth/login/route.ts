@@ -36,6 +36,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  
+
   await setAuthCookies(session);
   return NextResponse.json({ role: user.role });
 }

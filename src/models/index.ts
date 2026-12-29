@@ -42,6 +42,9 @@ export interface INeighborhood {
   stateCode: string;
   zip: string;
   fee: number;
+  county?: string;
+  totalHomes?: number;
+  oldestHome?: number; // year built
 }
 
 const NeighborhoodSchema = new Schema<INeighborhood>({
@@ -50,6 +53,9 @@ const NeighborhoodSchema = new Schema<INeighborhood>({
   stateCode: { type: String, required: true, uppercase: true },
   zip: { type: String, required: true },
   fee: { type: Number, default: 0 },
+  county: String,
+  totalHomes: Number,
+  oldestHome: Number,
 });
 
 /* ---------- Customer ---------- */

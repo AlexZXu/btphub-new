@@ -14,6 +14,8 @@ import {
   type IProvider,
 } from "@/models";
 import { SERVICE_TYPES } from "@/lib/constants";
+import qaNeighborhoods from "@/lib/seed-data/qa-neighborhoods.json";
+import qaStates from "@/lib/seed-data/qa-states.json";
 
 const DEMO_PASSWORD = "Neighbor1!";
 
@@ -248,6 +250,169 @@ const CAST: NeighborhoodSeed[] = [
       },
     ],
   },
+  // Neighborhoods from the old QA site
+  {
+    name: "Dunmoor",
+    families: [["Erin", "Holloway", "115 Dunmoor Ct"], ["Raj", "Mehta", "240 Dunmoor Way"], ["Claire", "Donnelly", "318 Dunmoor Way"], ["Peter", "Yoon", "52 Dunmoor Ct"], ["Tasha", "Greene", "406 Dunmoor Way"]],
+    sitters: [
+      {
+        name: ["Megan", "Foster"], street: "133 Dunmoor Ct", age: 17, years: 4,
+        bio: "I've babysat on this street since middle school. CPR certified, and I don't mind a late night.",
+        rates: [16, 19, 9],
+        hours: [[2, "15:30", "18:30"], [5, "17:30", "23:00"], [6, "16:00", "22:30"]],
+      },
+      {
+        name: ["Lucas", "Bae"], street: "271 Dunmoor Way", age: 15, years: 1,
+        bio: "Violin, Legos and backyard soccer. I can help with math through algebra.",
+        rates: [13, 16],
+        hours: [[1, "16:00", "18:30"], [3, "16:00", "18:30"], [0, "13:00", "17:00"]],
+      },
+      {
+        name: ["Abby", "Sinclair"], street: "350 Dunmoor Way", age: 16, years: 2,
+        bio: "I taught swim lessons at the neighborhood pool last summer and I love toddlers.",
+        rates: [15, 18],
+        hours: [[4, "15:30", "19:00"], [6, "09:00", "14:00"]],
+      },
+      {
+        name: ["Kofi", "Mensah"], street: "88 Dunmoor Ct", age: 14, years: 1,
+        bio: "I walk dogs before dinner most days and I'm good at remembering medicine and meals.",
+        rates: [12, 14, 8, 11],
+        hours: [[1, "16:30", "18:30"], [2, "16:30", "18:30"], [4, "16:30", "18:30"]],
+      },
+    ],
+  },
+  {
+    name: "Hampton Hall",
+    families: [["Molly", "Pruitt", "410 Hampton Hall Way"], ["Vikram", "Iyer", "95 Hampton Hall Ct"]],
+    sitters: [
+      {
+        name: ["Grace", "Kowalski"], street: "221 Hampton Hall Way", age: 16, years: 2,
+        bio: "Middle of five kids. I'm calm at bedtime and I always text updates.",
+        rates: [15, 19],
+        hours: [[3, "16:00", "19:30"], [5, "18:00", "22:30"]],
+      },
+      {
+        name: ["Anish", "Rao"], street: "64 Hampton Hall Ct", age: 15, years: 1,
+        bio: "Robotics club. I can keep a seven-year-old busy with cardboard and tape for hours.",
+        rates: [13, 16],
+        hours: [[6, "10:00", "15:00"], [0, "12:00", "16:00"]],
+      },
+    ],
+  },
+  {
+    name: "Oxford Mill",
+    families: [["Laura", "Jennings", "505 Oxford Mill Way"], ["Daniel", "Cho", "77 Oxford Mill Ct"], ["Monique", "Baptiste", "612 Oxford Mill Way"]],
+    sitters: [
+      {
+        name: ["Hailey", "Brandt"], street: "148 Oxford Mill Ct", age: 17, years: 3,
+        bio: "Varsity tennis and a lot of patience. I drive, so I can stay late without a ride.",
+        rates: [17, 21],
+        hours: [[5, "17:00", "23:00"], [6, "17:00", "23:00"]],
+      },
+      {
+        name: ["Ryan", "Osei"], street: "530 Oxford Mill Way", age: 16, years: 2,
+        bio: "I coach rec basketball for second graders and like helping with reading.",
+        rates: [15, 18, 9],
+        hours: [[2, "16:00", "19:00"], [4, "16:00", "19:00"], [0, "13:00", "18:00"]],
+      },
+      {
+        name: ["Leah", "Goldstein"], street: "39 Oxford Mill Ct", age: 14, years: 1,
+        bio: "I finished the Red Cross babysitting class in June. Afternoons work best for me.",
+        rates: [12, 15],
+        hours: [[1, "15:30", "18:00"], [3, "15:30", "18:00"]],
+      },
+    ],
+  },
+  {
+    name: "Crooked Creek",
+    families: [["Heather", "Lund", "1420 Crooked Creek Dr"], ["Omar", "Siddiqui", "233 Creekside Bend"]],
+    sitters: [
+      {
+        name: ["Tyler", "Nash"], street: "1388 Crooked Creek Dr", age: 17, years: 3,
+        bio: "Golf team, two younger sisters, and I make good grilled cheese.",
+        rates: [16, 19, 10],
+        hours: [[3, "16:00", "19:00"], [6, "16:30", "22:00"]],
+      },
+      {
+        name: ["Maddie", "Ortega"], street: "210 Creekside Bend", age: 15, years: 1,
+        bio: "Dance twice a week, free the rest. I love baking with kids.",
+        rates: [14, 17],
+        hours: [[2, "15:30", "18:30"], [5, "16:00", "20:00"]],
+      },
+    ],
+  },
+  {
+    name: "Medlock Bridge",
+    families: [["Susan", "Park", "9100 Medlock Bridge Pkwy"], ["Greg", "Tillman", "315 Bridge Hollow Ct"]],
+    sitters: [
+      {
+        name: ["Ella", "Zhang"], street: "302 Bridge Hollow Ct", age: 16, years: 2,
+        bio: "Bilingual in Mandarin and English. I like science kits and long walks to the playground.",
+        rates: [16, 20],
+        hours: [[1, "16:00", "19:00"], [6, "10:00", "15:00"]],
+      },
+      {
+        name: ["Jonah", "Reese"], street: "9164 Medlock Bridge Pkwy", age: 16, years: 2,
+        bio: "I've looked after our neighbors' two labs every vacation for three years.",
+        rates: [14, 17, 9, 12],
+        hours: [[4, "16:00", "20:00"], [5, "17:30", "22:30"]],
+      },
+    ],
+  },
+  {
+    name: "Windermere",
+    families: [["Kim", "Ashford", "3700 Windermere Pkwy"], ["Luis", "Ferrer", "2815 Laurel Green Ct"], ["Beth", "Nakamura", "455 Oak Vista Ln"]],
+    sitters: [
+      {
+        name: ["Paige", "Whitaker"], street: "3522 Windermere Pkwy", age: 17, years: 4,
+        bio: "I watch the same two boys every Tuesday and still look forward to it.",
+        rates: [17, 20],
+        hours: [[4, "15:30", "19:00"], [5, "18:00", "23:00"], [6, "18:00", "23:00"]],
+      },
+      {
+        name: ["Dev", "Kapoor"], street: "2790 Laurel Green Ct", age: 15, years: 1,
+        bio: "Chess, cricket and card tricks. Weekends are wide open.",
+        rates: [13, 16, 8],
+        hours: [[6, "09:00", "14:00"], [0, "10:00", "17:00"]],
+      },
+    ],
+  },
+  {
+    name: "Horseshoe Bend",
+    families: [["Karen", "Boyd", "880 Horseshoe Bend Rd"], ["Miles", "Everhart", "120 River Bluff Ct"]],
+    sitters: [
+      {
+        name: ["Sadie", "Lang"], street: "845 Horseshoe Bend Rd", age: 16, years: 2,
+        bio: "Art kid. I bring watercolors and clean up after.",
+        rates: [15, 18],
+        hours: [[2, "16:00", "19:00"], [6, "17:00", "22:00"]],
+      },
+      {
+        name: ["Marcus", "Bell"], street: "96 River Bluff Ct", age: 17, years: 3,
+        bio: "Lifeguard at the club pool. CPR and first aid certified.",
+        rates: [16, 20],
+        hours: [[3, "16:00", "20:00"], [0, "12:00", "18:00"]],
+      },
+    ],
+  },
+  {
+    name: "BridgeMill",
+    families: [["Tara", "Mullins", "600 BridgeMill Ave"], ["Scott", "Avery", "2010 Fairway Crossing"]],
+    sitters: [
+      {
+        name: ["Jenna", "Cole"], street: "644 BridgeMill Ave", age: 16, years: 2,
+        bio: "Softball catcher, big sister, early riser. Saturday mornings are great.",
+        rates: [13, 16, 8, 11],
+        hours: [[6, "08:00", "13:00"], [3, "16:00", "19:00"]],
+      },
+      {
+        name: ["Wes", "Harmon"], street: "2042 Fairway Crossing", age: 15, years: 1,
+        bio: "I like building forts and I'm learning guitar. Good with kids five and up.",
+        rates: [12, 15],
+        hours: [[5, "17:00", "21:30"], [0, "13:00", "17:00"]],
+      },
+    ],
+  },
 ];
 
 /** Seed demo data on first run against an empty database. */
@@ -259,7 +424,8 @@ export async function seedIfEmpty(): Promise<void> {
 export async function seedDemoData(): Promise<void> {
   const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
 
-  await State.insertMany([
+  // Newer minimum wages than the QA site's list, which is from 2022.
+  const wages = [
     { code: "GA", name: "Georgia", minHourlyWage: 7.25 },
     { code: "CA", name: "California", minHourlyWage: 16.5 },
     { code: "NY", name: "New York", minHourlyWage: 16.0 },
@@ -267,11 +433,12 @@ export async function seedDemoData(): Promise<void> {
     { code: "WA", name: "Washington", minHourlyWage: 16.28 },
     { code: "MA", name: "Massachusetts", minHourlyWage: 15.0 },
     { code: "CO", name: "Colorado", minHourlyWage: 14.81 },
-  ]);
+  ];
+  await State.insertMany([...wages, ...qaStates.filter((q) => !wages.some((w) => w.code === q.code))]);
 
   // Intown Atlanta neighborhoods from the City of Atlanta's official
   // neighborhood dataset (244 total; this is the well-known subset).
-  const nbhs = await Neighborhood.insertMany([
+  const intown = [
     { name: "Virginia-Highland", city: "Atlanta", stateCode: "GA", zip: "30306" },
     { name: "Morningside/Lenox Park", city: "Atlanta", stateCode: "GA", zip: "30306" },
     { name: "Poncey-Highland", city: "Atlanta", stateCode: "GA", zip: "30306" },
@@ -304,6 +471,11 @@ export async function seedDemoData(): Promise<void> {
     { name: "North Buckhead", city: "Atlanta", stateCode: "GA", zip: "30342" },
     { name: "Chastain Park", city: "Atlanta", stateCode: "GA", zip: "30327" },
     { name: "Summerhill", city: "Atlanta", stateCode: "GA", zip: "30315" },
+  ];
+  // The rest are the metro Atlanta neighborhoods from the old qa.btphub.com.
+  const nbhs = await Neighborhood.insertMany([
+    ...qaNeighborhoods,
+    ...intown.filter((n) => !qaNeighborhoods.some((q) => q.name === n.name && q.zip === n.zip)),
   ]);
   const nbhByName = new Map(nbhs.map((n) => [n.name, n]));
 
@@ -330,7 +502,7 @@ export async function seedDemoData(): Promise<void> {
   const families = new Map<string, ICustomer>();
   const sitters = new Map<string, IProvider>();
 
-  for (const group of CAST) {
+  await Promise.all(CAST.map(async (group) => {
     const nbh = nbhByName.get(group.name)!;
     const home = { neighborhood: nbh._id, city: nbh.city, zip: nbh.zip, status: "active" as const };
 
@@ -367,7 +539,7 @@ export async function seedDemoData(): Promise<void> {
         })),
       );
     }
-  }
+  }));
 
   const jake = sitters.get("Jake Thompson")!;
   await Availability.insertMany([
@@ -441,6 +613,24 @@ export async function seedDemoData(): Promise<void> {
     booking("Hannah Weiss", "Nora Castillo", onWeekday(3, -3), "15:30", "18:30"),
     booking("Mei Tanaka", "Eli Rosen", onWeekday(5, -6), "18:00", "21:30", "accepted", "2 Kids"),
     booking("Yara Haddad", "Simone Price", onWeekday(4, -2), "17:00", "20:00"),
+    booking("Erin Holloway", "Megan Foster", onWeekday(5, 0), "18:00", "22:30", "accepted", "2 Kids"),
+    booking("Raj Mehta", "Lucas Bae", onWeekday(3, 0), "16:00", "18:00"),
+    booking("Claire Donnelly", "Abby Sinclair", onWeekday(6, 1), "09:30", "13:00", "pending"),
+    booking("Peter Yoon", "Megan Foster", onWeekday(6, -2), "17:00", "22:00"),
+    booking("Tasha Greene", "Kofi Mensah", onWeekday(1, -3), "16:30", "18:30", "accepted", "1 Pet"),
+    booking("Erin Holloway", "Abby Sinclair", onWeekday(4, -4), "15:30", "18:30", "accepted", "2 Kids"),
+    booking("Molly Pruitt", "Grace Kowalski", onWeekday(5, -2), "18:30", "22:00", "accepted", "2 Kids"),
+    booking("Vikram Iyer", "Anish Rao", onWeekday(6, 0), "10:00", "13:00"),
+    booking("Laura Jennings", "Hailey Brandt", onWeekday(6, -1), "17:30", "22:30", "accepted", "2 Kids"),
+    booking("Daniel Cho", "Ryan Osei", onWeekday(2, -2), "16:00", "18:30"),
+    booking("Monique Baptiste", "Leah Goldstein", onWeekday(1, 1), "15:30", "17:30"),
+    booking("Heather Lund", "Tyler Nash", onWeekday(6, -4), "17:00", "21:30"),
+    booking("Susan Park", "Ella Zhang", onWeekday(1, -2), "16:00", "18:30"),
+    booking("Greg Tillman", "Jonah Reese", onWeekday(4, 0), "16:30", "19:00", "accepted", "2 Pets"),
+    booking("Kim Ashford", "Paige Whitaker", onWeekday(5, -3), "18:30", "22:30", "accepted", "2 Kids"),
+    booking("Beth Nakamura", "Dev Kapoor", onWeekday(0, -5), "11:00", "15:00"),
+    booking("Karen Boyd", "Marcus Bell", onWeekday(3, -2), "16:30", "19:30"),
+    booking("Tara Mullins", "Jenna Cole", onWeekday(6, -3), "08:30", "12:00", "accepted", "2 Kids"),
   ]);
 
   await InfoRequest.insertMany([

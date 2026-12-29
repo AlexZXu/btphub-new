@@ -156,6 +156,8 @@ export interface NeighborhoodSummary {
   city: string;
   stateCode: string;
   zip: string;
+  county?: string;
+  totalHomes?: number;
   sitterCount: number;
   familyCount: number;
   /** Hourly range for one kid across the neighborhood's sitters. */
@@ -237,6 +239,8 @@ export const getNeighborhoodSummaries = cache(async (): Promise<NeighborhoodSumm
       city: n.city,
       stateCode: n.stateCode,
       zip: n.zip,
+      county: n.county,
+      totalHomes: n.totalHomes,
       sitterCount: local.length,
       familyCount: familyCounts.get(String(n._id)) ?? 0,
       rateMin: rates.length ? Math.min(...rates) : null,

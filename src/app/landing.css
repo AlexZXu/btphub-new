@@ -74,7 +74,7 @@
 }
 .hero-photo {
   object-fit: cover;
-  object-position: center 32%;
+  object-position: center;
 }
 .hero-scrim {
   position: absolute;
@@ -592,7 +592,7 @@
 /* ---------- Neighborhood search page ---------- */
 .nbh-banner {
   padding: 48px 0 40px;
-  background: linear-gradient(90deg, rgba(24, 27, 20, 0.8), rgba(24, 27, 20, 0.45)), url(/hero.jpg) center / cover;
+  background: linear-gradient(90deg, rgba(24, 27, 20, 0.8), rgba(24, 27, 20, 0.45)), url(/hero-banner.jpg) center / cover;
 }
 .nbh-banner h1 {
   color: #fff;
@@ -642,13 +642,25 @@
   font-size: 16px;
   color: #333;
 }
-.nbh-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0 32px;
+.nbh-cities {
+  columns: 3;
+  column-gap: 32px;
+}
+.nbh-cities section {
+  padding-bottom: 28px;
+}
+.nbh-cities h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--forest);
+  padding: 0 2px 4px;
+  break-after: avoid;
+}
+.nbh-cities ul {
   list-style: none;
 }
-.nbh-list li {
+.nbh-cities li {
+  break-inside: avoid;
   display: flex;
   justify-content: space-between;
   padding: 11px 2px;
@@ -656,11 +668,11 @@
   font-size: 15.5px;
   color: #5f6359;
 }
-.nbh-list a {
+.nbh-cities a {
   color: var(--ink);
   font-weight: 500;
 }
-.nbh-list a:hover {
+.nbh-cities a:hover {
   color: var(--link);
   text-decoration: underline;
 }
@@ -739,9 +751,11 @@
     grid-template-columns: repeat(3, 1fr);
   }
   .nbh-grid,
-  .nbh-list,
   .rules {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .nbh-cities {
+    columns: 2;
   }
   .land-steps,
   .feature-row,
@@ -775,8 +789,10 @@
   .service-tile:last-child {
     grid-column: 1 / -1;
   }
+  .nbh-cities {
+    columns: 1;
+  }
   .nbh-grid,
-  .nbh-list,
   .rules,
   .sample-cols {
     grid-template-columns: 1fr;

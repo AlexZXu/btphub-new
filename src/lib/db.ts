@@ -26,7 +26,9 @@ export async function dbConnect(): Promise<typeof mongoose> {
   if (!globalForDb._mongooseConn) {
     globalForDb._mongooseConn = (async () => {
       const uri = await resolveUri();
-      const conn = await mongoose.connect(uri);
+      // Without a name in the URI, MongoDB would silently use a database called "test".
+      const hasDbName = /^mongodb(\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);
+      const conn = await mongoose.connect(uri, hasDbName ? {} : { dbName: "btphub" });
       const { seedIfEmpty } = await import("@/lib/seed");
       await seedIfEmpty();
       return conn;

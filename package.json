@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "db:reset": "tsx scripts/reset-demo-db.ts"
+    "db:reset": "tsx scripts/reset-demo-db.ts",
+    "db:fill": "tsx scripts/fill-db.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

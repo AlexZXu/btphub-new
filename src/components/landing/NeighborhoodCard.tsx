@@ -20,6 +20,11 @@ export default function NeighborhoodCard({
         <div className="nbh-card-place">
           {nbh.city}, {nbh.stateCode} {nbh.zip}
         </div>
+        {nbh.totalHomes ? (
+          <div className="nbh-card-place">
+            {nbh.totalHomes.toLocaleString("en-US")} homes{nbh.county ? `, ${nbh.county} County` : ""}
+          </div>
+        ) : null}
       </div>
 
       {nbh.sitterCount > 0 ? (

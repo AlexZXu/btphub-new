@@ -20,6 +20,11 @@ Demo dates are relative to the day the data was seeded, so they go stale after a
 few weeks. `npm run db:reset` rebuilds the embedded database with fresh dates.
 It deletes everything in it, and refuses to run when `MONGODB_URI` is set.
 
+To fill a real database, set `MONGODB_URI` and run `npm run db:fill`. It only
+fills an empty database. If the URI doesn't name a database, the app uses
+`btphub`. The neighborhoods and states come from the old qa.btphub.com
+(`src/lib/seed-data/`); the people and bookings are made up.
+
 ### Demo accounts (password `Neighbor1!`)
 
 | Role | Email |

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import heroCare from "../../../public/hero-care.jpg";
+import heroPhoto from "../../../public/hero.jpg";
 import NeighborhoodSearch from "./NeighborhoodSearch";
 
 export default function Hero({ stats }: { stats: { neighborhoods: number; sitters: number; sits: number } }) {
@@ -13,8 +13,8 @@ export default function Hero({ stats }: { stats: { neighborhoods: number; sitter
   return (
     <section className="hero-full">
       <Image
-        src={heroCare}
-        alt="A babysitter reading a picture book with a young boy on the living room floor"
+        src={heroPhoto}
+        alt="Houses and tree-lined streets in a suburban neighborhood, seen from above"
         fill
         priority
         sizes="100vw"

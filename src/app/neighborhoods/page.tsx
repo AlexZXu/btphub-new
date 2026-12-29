@@ -35,6 +35,7 @@ export default async function NeighborhoodsPage({ searchParams }: { searchParams
   const matches = bySitters.filter((n) => inArea.includes(n) && count(n) > 0);
   // Searching for a place shows it even when nobody is there yet.
   const unstaffed = inArea.filter((n) => count(n) === 0);
+  const cities = [...new Set(unstaffed.map((n) => n.city))].sort();
   const notCovered = q !== "" && inArea.length === 0;
   const noneFit = !notCovered && matches.length === 0;
   const elsewhere = bySitters.filter((n) => !inArea.includes(n) && count(n) > 0).slice(0, 3);
@@ -127,14 +128,23 @@ export default async function NeighborhoodsPage({ searchParams }: { searchParams
                 <h2 className="land-h2 land-h2--sm nbh-more-h">
                   {need ? `No sitters for ${need.phrase} yet` : "Waiting for their first sitter"}
                 </h2>
-                <ul className="nbh-list">
-                  {unstaffed.map((n) => (
-                    <li key={n.id}>
-                      <Link href={hrefFor(n.name)}>{n.name}</Link>
-                      <span>{n.zip}</span>
-                    </li>
+                <div className="nbh-cities">
+                  {cities.map((city) => (
+                    <section key={city}>
+                      <h3>{city}</h3>
+                      <ul>
+                        {unstaffed
+                          .filter((n) => n.city === city)
+                          .map((n) => (
+                            <li key={n.id}>
+                              <Link href={hrefFor(n.name)}>{n.name}</Link>
+                              <span>{n.zip}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    </section>
                   ))}
-                </ul>
+                </div>
               </>
             ) : null}
 

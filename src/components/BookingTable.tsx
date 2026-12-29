@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { BookingRow } from "@/lib/data";
-import { formatDate, formatTime, weekdayShort, fromTime24 } from "@/lib/format";
+import { formatDate, formatTime, weekdayShort } from "@/lib/format";
 import { OpenIcon } from "@/components/icons";
 import Modal from "@/components/Modal";
+import { api } from "@/lib/client-api";
 
 const STATUS_LABEL: Record<BookingRow["status"], string> = {
   pending: "Pending",
   accepted: "Confirmed",
-  denied: "Denied",
+  denied: "Declined",
+  expired: "No answer",
   cancelled: "Cancelled",
 };
 
@@ -18,83 +21,145 @@ function StatusChip({ status }: { status: BookingRow["status"] }) {
   const cls =
     status === "accepted" ? "chip chip--confirmed" : status === "pending" ? "chip chip--pending" : "chip";
   return (
-    <span className={cls} style={status === "cancelled" || status === "denied" ? { background: "#e6e4e1", color: "#6b6b6b" } : undefined}>
+    <span className={cls} style={status !== "accepted" && status !== "pending" ? { background: "#e6e4e1", color: "#6b6b6b" } : undefined}>
       {STATUS_LABEL[status]}
     </span>
   );
 }
 
-export function BookingDetailsFields({ booking, who }: { booking: BookingRow; who: "customer" | "provider" }) {
-  const start = fromTime24(booking.startTime);
-  const end = fromTime24(booking.endTime);
-  const field = (label: string, value: string) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
-      <div className="form-label">{label}</div>
-      <input className="form-input" readOnly value={value} />
-    </div>
-  );
+function kidsAndPets(b: BookingRow): string {
+  const kids = b.kidsAges.length ? `Kids aged ${b.kidsAges.join(", ")}` : "";
+  return [kids, b.pets].filter(Boolean).join(". ");
+}
+
+function BookingDetailsFields({ booking, who }: { booking: BookingRow; who: "customer" | "provider" }) {
+  const rows: [label: string, value: string | undefined][] = [
+    ["Date", `${weekdayShort(booking.date)} ${formatDate(booking.date)}`],
+    ["Time", `${formatTime(booking.startTime)} to ${formatTime(booking.endTime)}`],
+    who === "provider" ? ["Family", booking.customerName] : ["Babysitter", booking.providerName],
+    ["Care for", booking.serviceCategory],
+    ["Status", STATUS_LABEL[booking.status]],
+    [
+      "Estimated cost",
+      booking.estimate === undefined ? undefined : `$${booking.estimate.toFixed(2)} at $${booking.rate} an hour`,
+    ],
+    ["Note from the family", booking.note],
+    ["Kids and pets", who === "provider" ? kidsAndPets(booking) : undefined],
+    ["Address", booking.visit?.address],
+    ["House notes", booking.visit?.houseNotes],
+    ["Review", booking.review ? `${booking.review.rating} of 5 stars. ${booking.review.text}` : undefined],
+  ];
   return (
-    <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: 12 }}>
-      {field("Date", booking.date)}
-      {field(who === "provider" ? "Customer Name" : "Babysitter Name", who === "provider" ? booking.customerName : booking.providerName)}
-      {field("Service Category", booking.serviceCategory)}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
-        <div className="form-label">Time Block</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: "#222c39" }}>
-          {`${start.hour}:${start.minute} ${start.amPm}`}
-          <span style={{ padding: "0 4px" }}>—</span>
-          {`${end.hour}:${end.minute} ${end.amPm}`}
-        </div>
-      </div>
-    </div>
+    <dl className="details">
+      {rows.map(([label, value]) =>
+        value ? (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ) : null,
+      )}
+    </dl>
+  );
+}
+
+function ReviewForm({ booking, onDone }: { booking: BookingRow; onDone: () => void }) {
+  const [rating, setRating] = useState(0);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rating) return setError("Please pick 1 to 5 stars.");
+    setBusy(true);
+    const res = await api("POST", "/api/reviews", { bookingId: booking.id, rating, text });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    onDone();
+  }
+
+  return (
+    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%" }}>
+      <fieldset className="stars">
+        <legend className="form-label">How did it go?</legend>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n} className={n <= rating ? "stars-on" : undefined}>
+            <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} />
+            <span aria-hidden="true">★</span>
+            <span className="sr-only">{n === 1 ? "1 star" : `${n} stars`}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label className="form-label" htmlFor="review-text">
+        Anything other families should know?
+      </label>
+      <textarea
+        id="review-text"
+        className="form-input"
+        rows={4}
+        maxLength={1000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {error ? <div className="form-error" role="alert">{error}</div> : null}
+      <button className="btn-cta" disabled={busy}>
+        Post Review
+      </button>
+    </form>
   );
 }
 
 /**
  * Booking table shared by every dashboard and bookings page.
  * `who` picks the counterpart column ("Customer" for sitters, "Babysitter"
- * for families); `accept` adds working Accept/Deny controls.
+ * for families). `actions` adds the buttons that fit the tab: accept or deny,
+ * cancel, review a finished booking, or look for someone else.
  */
 export default function BookingTable({
   rows,
   who,
   size = "normal",
-  accept = false,
+  actions,
   showStatus = false,
-  cancelable = false,
 }: {
   rows: BookingRow[];
   who: "customer" | "provider";
   size?: "small" | "normal";
-  accept?: boolean;
+  actions?: "answer" | "cancel" | "review" | "rebook";
   showStatus?: boolean;
-  cancelable?: boolean;
 }) {
   const router = useRouter();
   const [detailsId, setDetailsId] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const counterLabel = who === "provider" ? "Customer" : "Babysitter";
-  const cols = accept
-    ? "0.8fr 1.2fr 1fr 1fr 1.2fr 40px 110px"
-    : `0.8fr 1.2fr 1fr 1fr 1.7fr ${size === "small" ? "30px" : "40px"}${cancelable ? " 80px" : ""}`;
+  const cols = `0.8fr 1.2fr 1fr 1fr 1.7fr ${size === "small" ? "30px" : "40px"}${actions ? " 130px" : ""}`;
   const fontSize = size === "small" ? 14 : 15;
 
-  async function act(id: string, action: "accept" | "deny" | "cancel") {
-    setBusy(true);
-    await fetch(`/api/bookings/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
-    setBusy(false);
-    setConfirmId(null);
+  function open(id: string) {
+    setError("");
+    setActingId(id);
+  }
+
+  function finish() {
+    setActingId(null);
     router.refresh();
   }
 
+  async function act(id: string, action: "accept" | "deny" | "cancel") {
+    setBusy(true);
+    setError("");
+    const res = await api("PATCH", `/api/bookings/${id}`, { action });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    finish();
+  }
+
   const details = rows.find((r) => r.id === detailsId);
-  const confirm = rows.find((r) => r.id === confirmId);
+  const acting = rows.find((r) => r.id === actingId);
 
   if (rows.length === 0) {
     return <div className="empty-state">No bookings here yet</div>;
@@ -109,7 +174,7 @@ export default function BookingTable({
         <div>End</div>
         <div>{counterLabel}</div>
         <div />
-        {accept || cancelable ? <div /> : null}
+        {actions ? <div /> : null}
       </div>
       <div className="table" style={{ fontSize }}>
         {rows.map((r) => (
@@ -125,15 +190,29 @@ export default function BookingTable({
             <button className="icon-btn" onClick={() => setDetailsId(r.id)} aria-label="Booking details">
               <OpenIcon size={size === "small" ? 15 : 19} />
             </button>
-            {accept ? (
-              <button className="btn-action" onClick={() => setConfirmId(r.id)}>
+            {actions === "answer" ? (
+              <button className="btn-action" onClick={() => open(r.id)}>
                 Accept/Deny
               </button>
-            ) : cancelable && (r.status === "pending" || r.status === "accepted") ? (
-              <button className="btn-danger" style={{ padding: "3px 10px", fontSize: 13 }} onClick={() => act(r.id, "cancel")} disabled={busy}>
+            ) : actions === "cancel" ? (
+              <button className="btn-danger" style={{ padding: "3px 10px", fontSize: 13 }} onClick={() => open(r.id)}>
                 Cancel
               </button>
-            ) : accept || cancelable ? (
+            ) : actions === "review" && r.canReview ? (
+              <button className="btn-action" onClick={() => open(r.id)}>
+                Leave a review
+              </button>
+            ) : actions === "review" && r.review ? (
+              <span aria-label={`You gave ${r.review.rating} of 5 stars`}>{"★".repeat(r.review.rating)}</span>
+            ) : actions === "rebook" ? (
+              <Link
+                className="btn-action"
+                style={{ textAlign: "center" }}
+                href={`/home/customer/find?date=${r.date}&start=${r.startTime}&end=${r.endTime}`}
+              >
+                Other sitters
+              </Link>
+            ) : actions ? (
               <div />
             ) : null}
           </div>
@@ -146,27 +225,39 @@ export default function BookingTable({
         </Modal>
       ) : null}
 
-      {confirm ? (
-        <Modal title="Accept/Deny Booking" onClose={() => setConfirmId(null)}>
-          <div
-            style={{
-              border: "1px solid lightgray",
-              padding: 12,
-              marginTop: 8,
-              background: "#f5f5f5",
-              borderRadius: 8,
-              width: "100%",
-            }}
-          >
-            <BookingDetailsFields booking={confirm} who={who} />
-          </div>
+      {acting && actions === "review" ? (
+        <Modal title={`Review ${acting.providerName}`} onClose={() => setActingId(null)}>
+          <ReviewForm booking={acting} onDone={finish} />
+        </Modal>
+      ) : null}
+
+      {acting && (actions === "answer" || actions === "cancel") ? (
+        <Modal
+          title={actions === "answer" ? "Accept or decline?" : "Cancel this booking?"}
+          onClose={() => setActingId(null)}
+        >
+          <BookingDetailsFields booking={acting} who={who} />
+          {error ? <div className="form-error" role="alert">{error}</div> : null}
           <div style={{ display: "flex", width: "100%", gap: 10, marginTop: 8 }}>
-            <button className="btn-action" style={{ width: "100%", padding: "6px 14px" }} disabled={busy} onClick={() => act(confirm.id, "accept")}>
-              Accept
-            </button>
-            <button className="btn-danger" style={{ width: "100%" }} disabled={busy} onClick={() => act(confirm.id, "deny")}>
-              Deny
-            </button>
+            {actions === "answer" ? (
+              <>
+                <button className="btn-action" style={{ flex: 1, padding: "6px 14px" }} disabled={busy} onClick={() => act(acting.id, "accept")}>
+                  Accept
+                </button>
+                <button className="btn-danger" style={{ flex: 1 }} disabled={busy} onClick={() => act(acting.id, "deny")}>
+                  Decline
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="btn-danger" style={{ flex: 1 }} disabled={busy} onClick={() => act(acting.id, "cancel")}>
+                  Yes, cancel it
+                </button>
+                <button className="btn-action" style={{ flex: 1, padding: "6px 14px" }} onClick={() => setActingId(null)}>
+                  Keep it
+                </button>
+              </>
+            )}
           </div>
         </Modal>
       ) : null}

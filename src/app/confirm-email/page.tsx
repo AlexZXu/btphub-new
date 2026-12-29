@@ -2,7 +2,8 @@ import Link from "next/link";
 import PublicNavbar from "@/components/PublicNavbar";
 import { CheckCircleIcon } from "@/components/icons";
 
-export default function ConfirmEmailPage() {
+export default async function ConfirmEmailPage({ searchParams }: { searchParams: Promise<{ expired?: string }> }) {
+  const { expired } = await searchParams;
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "#fff" }}>
       <PublicNavbar />
@@ -20,10 +21,12 @@ export default function ConfirmEmailPage() {
             background: "#fff",
           }}
         >
-          <CheckCircleIcon size={200} />
+          {expired ? null : <CheckCircleIcon size={200} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ fontSize: 24, fontWeight: 700 }}>Email Confirmed</div>
-            <div style={{ fontSize: 16 }}>Your email has been successfully confirmed.</div>
+            <div style={{ fontSize: 24, fontWeight: 700 }}>{expired ? "This link has expired" : "Email Confirmed"}</div>
+            <div style={{ fontSize: 16 }}>
+              {expired ? "Log in and we can send you a new one." : "Thanks, your email is confirmed."}
+            </div>
           </div>
           <Link
             href="/login"

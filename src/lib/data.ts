@@ -1,5 +1,6 @@
 import { cache } from "react";
 import dayjs from "dayjs";
+import { redirect } from "next/navigation";
 import { dbConnect } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import {
@@ -18,24 +19,39 @@ import {
   IAvailability,
   InfoRequest,
   IInfoRequest,
+  IReview,
+  Review,
 } from "@/models";
+import { estimateCost, hasEnded, shownStatus } from "@/lib/booking-rules";
 import { shortenName } from "@/lib/format";
-import { expandProviderSchedule, expandRules, type ScheduleSlot } from "@/lib/schedule";
+import { homeFor } from "@/lib/paths";
+import { expandProviderSchedule, expandRules, subtractHours, type ScheduleSlot } from "@/lib/schedule";
+import { localNow, today, yearsSince } from "@/lib/time";
 import { CARE_NEEDS, type CareNeed } from "@/lib/constants";
 import type { CalEvent } from "@/components/CalendarMonth";
 
-export type BookingScope = "upcoming" | "past" | "pending" | "cancelled";
+export type BookingScope = "upcoming" | "past" | "pending" | "declined" | "cancelled";
 
 export interface BookingRow {
   id: string;
   date: string;
   startTime: string;
   endTime: string;
-  status: IBooking["status"];
+  status: ReturnType<typeof shownStatus>;
   serviceCategory: string;
   customerName: string;
   providerName: string;
   providerId: string;
+  note: string;
+  rate?: number;
+  estimate?: number;
+  /** The family's one review of a finished booking. */
+  review?: { rating: number; text: string };
+  canReview: boolean;
+  kidsAges: number[];
+  pets: string;
+  /** Sitters only, from the moment they accept until the booking ends. */
+  visit?: { address: string; houseNotes: string };
 }
 
 export interface NeighborhoodRow {
@@ -55,9 +71,16 @@ export interface ProviderCard {
   lastName: string;
   age: number;
   bio: string;
-  startDate: string;
+  years: number; // of babysitting experience
   rates: { serviceType: string; rate: number }[];
   askRate: number;
+  headline: string;
+  skills: string[];
+  certifications: string[];
+  schoolYear: string;
+  minKidAge: number;
+  rating: number | null; // average stars
+  reviews: { rating: number; text: string; family: string }[];
 }
 
 /** Session plus the caller's customer/provider documents, deduped per request. */
@@ -78,15 +101,24 @@ export const getViewer = cache(async () => {
   return { session, customer, provider };
 });
 
+/** For the top of every admin page. The layout alone doesn't protect a page's data. */
+export async function requireAdmin(): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login?from=/admin");
+  if (session.role !== "admin") redirect(homeFor(session.role));
+}
+
+// The queries go by day. The exact hour is checked on the rows afterwards.
 function scopeFilter(scope: BookingScope): Record<string, unknown> {
-  const today = dayjs().format("YYYY-MM-DD");
   switch (scope) {
     case "upcoming":
-      return { status: "accepted", date: { $gte: today } };
+      return { status: "accepted", date: { $gte: today() } };
     case "past":
-      return { status: "accepted", date: { $lt: today } };
+      return { status: "accepted", date: { $lte: today() } };
     case "pending":
-      return { status: "pending" };
+      return { status: "pending", date: { $gte: today() } };
+    case "declined":
+      return { $or: [{ status: "denied" }, { status: "pending", date: { $lte: today() } }] };
     case "cancelled":
       return { status: "cancelled" };
   }
@@ -97,44 +129,69 @@ type PopulatedBooking = Omit<IBooking, "customer" | "provider"> & {
   provider: IProvider & { user: IUser };
 };
 
-function toRow(b: PopulatedBooking): BookingRow {
-  return {
-    id: String(b._id),
-    date: b.date,
-    startTime: b.startTime,
-    endTime: b.endTime,
-    status: b.status,
-    serviceCategory: b.serviceCategory,
-    customerName: shortenName(b.customer.user.firstName, b.customer.user.lastName),
-    providerName: shortenName(b.provider.user.firstName, b.provider.user.lastName),
-    providerId: String(b.provider._id),
-  };
-}
-
-async function queryBookings(filter: Record<string, unknown>): Promise<BookingRow[]> {
+/** One side's bookings. Open ones come soonest first, finished ones latest first. */
+export async function getBookings(
+  viewer: "customer" | "provider",
+  id: string,
+  scope: BookingScope,
+): Promise<BookingRow[]> {
   await dbConnect();
-  const rows = (await Booking.find(filter)
-    .sort({ date: 1, startTime: 1 })
+  const now = localNow();
+  const order = scope === "upcoming" || scope === "pending" ? 1 : -1;
+  const found = (await Booking.find({ [viewer]: id, ...scopeFilter(scope) })
+    .sort({ date: order, startTime: order })
     .populate({ path: "customer", populate: { path: "user" } })
     .populate({ path: "provider", populate: { path: "user" } })
     .lean()) as unknown as PopulatedBooking[];
-  return rows.map(toRow);
+
+  const bookings = found.filter((b) => {
+    if (scope === "upcoming") return !hasEnded(b, now);
+    if (scope === "past") return hasEnded(b, now);
+    if (scope === "pending") return shownStatus(b, now) === "pending";
+    if (scope === "declined") return shownStatus(b, now) !== "pending";
+    return true;
+  });
+  const reviews =
+    scope === "past" ? await Review.find({ booking: { $in: bookings.map((b) => b._id) } }).lean<IReview[]>() : [];
+  const reviewOf = new Map(reviews.map((r) => [String(r.booking), r]));
+
+  return bookings.map((b) => {
+    const review = reviewOf.get(String(b._id));
+    const { customer, provider } = b;
+    const confirmed = b.status === "accepted" && !hasEnded(b, now);
+    return {
+      id: String(b._id),
+      date: b.date,
+      startTime: b.startTime,
+      endTime: b.endTime,
+      status: shownStatus(b, now),
+      serviceCategory: b.serviceCategory,
+      customerName: shortenName(customer.user.firstName, customer.user.lastName),
+      providerName: shortenName(provider.user.firstName, provider.user.lastName),
+      providerId: String(provider._id),
+      note: b.note ?? "",
+      rate: b.rate,
+      estimate: b.rate === undefined ? undefined : estimateCost(b, b.rate),
+      review: review && { rating: review.rating, text: review.text },
+      canReview: viewer === "customer" && scope === "past" && !review,
+      kidsAges: customer.kidsAges ?? [],
+      pets: customer.pets ?? "",
+      visit:
+        viewer === "provider" && confirmed
+          ? { address: `${customer.streetAddress}, ${customer.city} ${customer.zip}`, houseNotes: customer.houseNotes ?? "" }
+          : undefined,
+    };
+  });
 }
 
-export async function getCustomerBookings(customerId: string, scope: BookingScope) {
-  return queryBookings({ customer: customerId, ...scopeFilter(scope) });
-}
-
-export async function getProviderBookings(providerId: string, scope: BookingScope) {
-  return queryBookings({ provider: providerId, ...scopeFilter(scope) });
-}
+const ACTIVE = { $match: { status: "active" } };
 
 export const listNeighborhoods = cache(async (): Promise<NeighborhoodRow[]> => {
   await dbConnect();
   const [nbhs, customerCounts, providerCounts] = await Promise.all([
     Neighborhood.find().sort({ name: 1 }).lean<INeighborhood[]>(),
-    Customer.aggregate<{ _id: unknown; n: number }>([{ $group: { _id: "$neighborhood", n: { $sum: 1 } } }]),
-    Provider.aggregate<{ _id: unknown; n: number }>([{ $group: { _id: "$neighborhood", n: { $sum: 1 } } }]),
+    Customer.aggregate<{ _id: unknown; n: number }>([ACTIVE, { $group: { _id: "$neighborhood", n: { $sum: 1 } } }]),
+    Provider.aggregate<{ _id: unknown; n: number }>([ACTIVE, { $group: { _id: "$neighborhood", n: { $sum: 1 } } }]),
   ]);
   const cc = new Map(customerCounts.map((c) => [String(c._id), c.n]));
   const pc = new Map(providerCounts.map((c) => [String(c._id), c.n]));
@@ -189,16 +246,16 @@ function slotFitsNeed(need: CareNeed, slot: ScheduleSlot): boolean {
  */
 export const getNeighborhoodSummaries = cache(async (): Promise<NeighborhoodSummary[]> => {
   await dbConnect();
-  const from = dayjs().format("YYYY-MM-DD");
-  const to = dayjs().add(13, "day").format("YYYY-MM-DD");
-  const now = dayjs().format("HH:mm");
-  const next7 = Array.from({ length: 7 }, (_, i) => dayjs().add(i, "day").format("YYYY-MM-DD"));
+  const from = today();
+  const to = today(13);
+  const now = localNow().time;
+  const next7 = Array.from({ length: 7 }, (_, i) => today(i));
 
   const [nbhs, providers, families, bookings] = await Promise.all([
     Neighborhood.find().sort({ name: 1 }).lean<INeighborhood[]>(),
     Provider.find({ status: "active" }).select("neighborhood rates").lean<IProvider[]>(),
     Customer.aggregate<{ _id: unknown; n: number }>([
-      { $match: { status: "active" } },
+      ACTIVE,
       { $group: { _id: "$neighborhood", n: { $sum: 1 } } },
     ]),
     Booking.find({ status: { $in: ["pending", "accepted"] }, date: { $gte: from, $lte: to } })
@@ -207,15 +264,14 @@ export const getNeighborhoodSummaries = cache(async (): Promise<NeighborhoodSumm
   ]);
   const rules = await Availability.find({ provider: { $in: providers.map((p) => p._id) } }).lean<IAvailability[]>();
   const familyCounts = new Map(families.map((f) => [String(f._id), f.n]));
+  const rulesOf = Map.groupBy(rules, (r) => String(r.provider));
+  const bookingsOf = Map.groupBy(bookings, (b) => String(b.provider));
 
   const sitters = providers.map((p) => {
     const id = String(p._id);
-    const booked = bookings.filter((b) => String(b.provider) === id);
-    const open = expandRules(rules.filter((r) => String(r.provider) === id), from, to).filter(
-      (s) =>
-        !(s.date === from && s.endTime <= now) &&
-        !booked.some((b) => b.date === s.date && b.startTime < s.endTime && b.endTime > s.startTime),
-    );
+    const booked = bookingsOf.get(id) ?? [];
+    const slots = expandRules(rulesOf.get(id) ?? [], from, to);
+    const open = subtractHours(slots, booked).filter((s) => !(s.date === from && s.endTime <= now));
     const rateFor = (type: string) => p.rates?.find((r) => r.serviceType === type)?.rate;
     const sitsKids = rateFor("1 Kid") !== undefined || rateFor("2 Kids") !== undefined;
     const sitsPets = rateFor("1 Pet") !== undefined || rateFor("2 Pets") !== undefined;
@@ -256,13 +312,11 @@ export const getNeighborhoodSummaries = cache(async (): Promise<NeighborhoodSumm
 /** Site-wide totals for the homepage, counted from the database. */
 export const getPublicStats = cache(async () => {
   const summaries = await getNeighborhoodSummaries();
-  const sits = await Booking.countDocuments({ status: "accepted", date: { $lt: dayjs().format("YYYY-MM-DD") } });
   const staffed = summaries.filter((n) => n.sitterCount > 0);
   const rates = staffed.flatMap((n) => [n.rateMin ?? [], n.rateMax ?? []].flat());
   return {
     neighborhoods: staffed.length,
     sitters: staffed.reduce((sum, n) => sum + n.sitterCount, 0),
-    sits,
     rateMin: rates.length ? Math.min(...rates) : null,
     rateMax: rates.length ? Math.max(...rates) : null,
   };
@@ -279,18 +333,55 @@ export async function getProviderRoster(neighborhoodId: string): Promise<Provide
   const rows = (await Provider.find({ neighborhood: neighborhoodId, status: "active" })
     .populate("user")
     .lean()) as unknown as (IProvider & { user: IUser })[];
+  const reviews = (await Review.find({ provider: { $in: rows.map((p) => p._id) } })
+    .sort({ createdAt: -1 })
+    .populate({ path: "customer", populate: { path: "user" } })
+    .lean()) as unknown as (Omit<IReview, "customer"> & { customer: (ICustomer & { user: IUser | null }) | null })[];
+
   return rows
-    .map((p) => ({
-      id: String(p._id),
-      firstName: p.user.firstName,
-      lastName: p.user.lastName,
-      age: dayjs().diff(p.birthday, "year"),
-      bio: p.bio,
-      startDate: p.startDate,
-      rates: (p.rates ?? []).map((r) => ({ serviceType: r.serviceType, rate: r.rate })),
-      askRate: p.rates?.find((r) => r.serviceType === "1 Kid")?.rate ?? p.rates?.[0]?.rate ?? 0,
-    }))
+    .map((p) => {
+      const own = reviews.filter((r) => String(r.provider) === String(p._id));
+      return {
+        id: String(p._id),
+        firstName: p.user.firstName,
+        lastName: p.user.lastName,
+        age: yearsSince(p.birthday),
+        bio: p.bio,
+        years: yearsSince(p.startDate),
+        rates: (p.rates ?? []).map((r) => ({ serviceType: r.serviceType, rate: r.rate })),
+        askRate: p.rates?.find((r) => r.serviceType === "1 Kid")?.rate ?? p.rates?.[0]?.rate ?? 0,
+        headline: p.headline ?? "",
+        skills: p.skills ?? [],
+        certifications: p.certifications ?? [],
+        schoolYear: p.schoolYear ?? "",
+        minKidAge: p.minKidAge ?? 0,
+        rating: own.length ? own.reduce((sum, r) => sum + r.rating, 0) / own.length : null,
+        reviews: own.map((r) => ({
+          rating: r.rating,
+          text: r.text,
+          family: r.customer?.user ? shortenName(r.customer.user.firstName, r.customer.user.lastName) : "Former member",
+        })),
+      };
+    })
     .sort((a, b) => a.firstName.localeCompare(b.firstName));
+}
+
+/** Hours each sitter still has free, with bookings and open requests taken out. */
+export async function getOpenHours(providerIds: string[], from: string, to: string) {
+  await dbConnect();
+  const [rules, busy] = await Promise.all([
+    Availability.find({ provider: { $in: providerIds } }).lean<IAvailability[]>(),
+    Booking.find({ provider: { $in: providerIds }, status: { $in: ["pending", "accepted"] }, date: { $gte: from, $lte: to } })
+      .select("provider date startTime endTime")
+      .lean<IBooking[]>(),
+  ]);
+  const now = localNow();
+  const result: Record<string, ScheduleSlot[]> = {};
+  for (const id of providerIds) {
+    const slots = expandRules(rules.filter((r) => String(r.provider) === id), from, to);
+    result[id] = subtractHours(slots, busy.filter((b) => String(b.provider) === id)).filter((s) => !hasEnded(s, now));
+  }
+  return result;
 }
 
 export interface AvailabilityRow {
@@ -329,7 +420,7 @@ export interface AdminProviderRow {
   neighborhoodName: string;
   neighborhoodZip: string;
   neighborhoodState: string;
-  status: string;
+  status: IProvider["status"];
 }
 
 export async function listProvidersAdmin(): Promise<AdminProviderRow[]> {
@@ -361,15 +452,15 @@ export async function getCalendarEvents(
   id: string,
 ): Promise<CalEvent[]> {
   await dbConnect();
-  const from = dayjs().subtract(3, "month").startOf("month").format("YYYY-MM-DD");
-  const to = dayjs().add(4, "month").endOf("month").format("YYYY-MM-DD");
+  const from = dayjs(today()).subtract(3, "month").startOf("month").format("YYYY-MM-DD");
+  const to = dayjs(today()).add(4, "month").endOf("month").format("YYYY-MM-DD");
   const events: CalEvent[] = [];
 
-  const bookings = await queryBookings({
-    [viewer]: id,
-    status: "accepted",
-    date: { $gte: from, $lte: to },
-  });
+  const bookings = (
+    await Promise.all([getBookings(viewer, id, "past"), getBookings(viewer, id, "upcoming")])
+  )
+    .flat()
+    .filter((b) => b.date >= from && b.date <= to);
   for (const b of bookings) {
     events.push({
       id: `b-${b.id}`,
@@ -385,13 +476,15 @@ export async function getCalendarEvents(
     const slots = await expandProviderSchedule(id, from, to);
     for (const s of slots) {
       events.push({
-        id: `a-${s.availabilityId}-${s.date}`,
+        id: `a-${s.availabilityId}-${s.date}-${s.startTime}`,
         date: s.date,
         startTime: s.startTime,
         endTime: s.endTime,
         type: "availability",
         kind: s.kind,
         ruleId: s.availabilityId,
+        ruleStart: s.ruleStart,
+        ruleEnd: s.ruleEnd,
       });
     }
   }

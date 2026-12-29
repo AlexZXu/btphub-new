@@ -1,11 +1,5 @@
-import dayjs from "dayjs";
-
 export function initials(first: string, last: string): string {
   return `${first[0] ?? ""}${last[0] ?? ""}`;
-}
-
-export function computeAgeFromYears(startDate: string): number {
-  return Math.max(0, dayjs().diff(startDate, "year"));
 }
 
 export function RatesTable({ rates }: { rates: { serviceType: string; rate: number }[] }) {

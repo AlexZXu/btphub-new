@@ -6,6 +6,7 @@ import Link from "next/link";
 import dayjs, { Dayjs } from "dayjs";
 import Modal from "@/components/Modal";
 import TimeRangeFields, { EMPTY_TIME, TimeParts, partsToTime24 } from "@/components/TimeRangeFields";
+import { api } from "@/lib/client-api";
 import { formatTimeCompact, formatTime, fromTime24 } from "@/lib/format";
 
 export interface CalEvent {
@@ -17,6 +18,8 @@ export interface CalEvent {
   label?: string; // counterpart name for bookings
   kind?: "recurring" | "oneTime";
   ruleId?: string; // owning availability rule
+  ruleStart?: string; // the rule's own hours, before time off is taken out
+  ruleEnd?: string;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -84,8 +87,8 @@ export default function CalendarMonth({
 
   function beginEdit(e: CalEvent) {
     setEditing({ id: e.ruleId });
-    setStart(fromTime24(e.startTime));
-    setEnd(fromTime24(e.endTime));
+    setStart(fromTime24(e.ruleStart ?? e.startTime));
+    setEnd(fromTime24(e.ruleEnd ?? e.endTime));
     setError("");
   }
 
@@ -98,22 +101,10 @@ export default function CalendarMonth({
     }
     setBusy(true);
     const res = editing?.id
-      ? await fetch(`/api/availabilities/${editing.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ startTime: s, endTime: en }),
-        })
-      : await fetch("/api/availabilities", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "oneTime", date: openDay, startTime: s, endTime: en }),
-        });
+      ? await api("PUT", `/api/availabilities/${editing.id}`, { startTime: s, endTime: en })
+      : await api("POST", "/api/availabilities", { kind: "oneTime", date: openDay, startTime: s, endTime: en });
     setBusy(false);
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Something went wrong.");
-      return;
-    }
+    if (!res.ok) return setError(res.error);
     setEditing(null);
     router.refresh();
   }
@@ -121,8 +112,9 @@ export default function CalendarMonth({
   async function deleteOneTime() {
     if (!editing?.id) return;
     setBusy(true);
-    await fetch(`/api/availabilities/${editing.id}`, { method: "DELETE" });
+    const res = await api("DELETE", `/api/availabilities/${editing.id}`);
     setBusy(false);
+    if (!res.ok) return setError(res.error);
     setEditing(null);
     router.refresh();
   }
@@ -228,7 +220,7 @@ export default function CalendarMonth({
                   </div>
                   <div>
                     <div style={{ fontSize: 12, color: "#6e6e6e" }}>
-                      {e.type === "booking" ? "Customer" : "Service"}
+                      {e.type === "booking" ? (mode === "customer" ? "Babysitter" : "Family") : "Service"}
                     </div>
                     <div style={{ fontSize: 17, fontWeight: 500 }}>
                       {e.type === "booking" ? (e.label ?? "Booking") : e.kind === "recurring" ? "Recurring" : "Babysitting"}

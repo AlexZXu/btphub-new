@@ -3,11 +3,10 @@ import Link from "next/link";
 import heroPhoto from "../../../public/hero.jpg";
 import NeighborhoodSearch from "./NeighborhoodSearch";
 
-export default function Hero({ stats }: { stats: { neighborhoods: number; sitters: number; sits: number } }) {
+export default function Hero({ stats }: { stats: { neighborhoods: number; sitters: number } }) {
   const shown = [
     { n: stats.sitters, label: stats.sitters === 1 ? "sitter" : "sitters" },
     { n: stats.neighborhoods, label: stats.neighborhoods === 1 ? "neighborhood" : "neighborhoods" },
-    { n: stats.sits, label: stats.sits === 1 ? "sit so far" : "sits so far" },
   ].filter((s) => s.n > 0);
 
   return (
@@ -24,8 +23,7 @@ export default function Hero({ stats }: { stats: { neighborhoods: number; sitter
       <div className="land-wrap hero-content">
         <h1 className="font-display">Find a babysitter in your neighborhood</h1>
         <p className="hero-sub">
-          Search your neighborhood to see how many teen sitters have joined, what they charge and which days they
-          have open.
+          Whether it&apos;s date night or a busy afternoon, there&apos;s a teen nearby who&apos;d love to help.
         </p>
         <div className="hero-panel">
           <NeighborhoodSearch />

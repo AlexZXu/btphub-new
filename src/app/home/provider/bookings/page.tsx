@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
 import Tabs from "@/components/Tabs";
 import BookingTable from "@/components/BookingTable";
-import { BookingScope, getProviderBookings, getViewer } from "@/lib/data";
+import AwaitingApproval from "@/components/AwaitingApproval";
+import { type BookingScope, getBookings, getViewer } from "@/lib/data";
 
-const TABS = [
-  { key: "upcoming", label: "Upcoming Bookings", scope: "upcoming" as BookingScope },
-  { key: "past", label: "Past Bookings", scope: "past" as BookingScope },
-  { key: "cancelled", label: "Cancelled Bookings", scope: "cancelled" as BookingScope },
+const TABS: { key: string; label: string; scope: BookingScope; actions?: "cancel" | "review" | "rebook" }[] = [
+  { key: "upcoming", label: "Upcoming Bookings", scope: "upcoming", actions: "cancel" },
+  { key: "past", label: "Past Bookings", scope: "past" },
+  { key: "declined", label: "Declined Bookings", scope: "declined" },
+  { key: "cancelled", label: "Cancelled Bookings", scope: "cancelled" },
 ];
 
 export default async function ProviderBookingsPage({
@@ -16,9 +18,10 @@ export default async function ProviderBookingsPage({
 }) {
   const viewer = await getViewer();
   if (!viewer?.provider) redirect("/login");
+  if (viewer.provider.status !== "active") return <AwaitingApproval who="provider" status={viewer.provider.status} />;
   const { tab = "upcoming" } = await searchParams;
   const active = TABS.find((t) => t.key === tab) ?? TABS[0];
-  const rows = await getProviderBookings(String(viewer.provider._id), active.scope);
+  const rows = await getBookings("provider", String(viewer.provider._id), active.scope);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
@@ -28,8 +31,8 @@ export default async function ProviderBookingsPage({
         <BookingTable
           rows={rows}
           who="provider"
-          showStatus={active.key === "upcoming"}
-          cancelable={active.key === "upcoming"}
+          showStatus={active.key !== "past" && active.key !== "cancelled"}
+          actions={active.actions}
         />
       </div>
     </div>

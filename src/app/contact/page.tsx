@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import FormPageShell from "@/components/FormPageShell";
+import { api } from "@/lib/client-api";
 
 const FIELD_STYLE: React.CSSProperties = { width: "70%", display: "flex", flexDirection: "column", gap: 12 };
 const LABEL_STYLE: React.CSSProperties = { fontSize: 17, fontWeight: 500, color: "#333" };
@@ -10,6 +11,8 @@ const LABEL_STYLE: React.CSSProperties = { fontSize: 17, fontWeight: 500, color:
 export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   function set(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -18,19 +21,18 @@ export default function ContactPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await fetch("/api/contact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
+    setBusy(true);
+    const res = await api("POST", "/api/contact", form);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
     setSent(true);
   }
 
   return (
-    <FormPageShell title="Contact Us" subtitle="We'd love to hear from you. Send us a message!">
+    <FormPageShell title="Contact Us" subtitle="Send us a question, a problem or an idea.">
       {sent ? (
         <div style={{ padding: "24px 0", fontSize: 18, color: "#2f4b2f", fontWeight: 600 }}>
-          Thanks! Your message is on its way.
+          Thanks, we got your message.
         </div>
       ) : (
         <form onSubmit={submit} style={FIELD_STYLE}>
@@ -57,7 +59,8 @@ export default function ContactPage() {
               required
             />
           </div>
-          <button type="submit" className="btn-cta" style={{ marginTop: 8 }}>
+          {error ? <div className="form-alert" role="alert">{error}</div> : null}
+          <button type="submit" className="btn-cta" disabled={busy} style={{ marginTop: 8 }}>
             Send Message
           </button>
         </form>

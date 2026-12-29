@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import dayjs from "dayjs";
+import { api } from "@/lib/client-api";
 import { SERVICE_TYPES } from "@/lib/constants";
-import { RatesTable, initials, computeAgeFromYears } from "@/app/home/customer/find/profile-bits";
+import { RatesTable, initials } from "@/app/home/customer/find/profile-bits";
 import { formatDate } from "@/lib/format";
+import SitterProfileForm, { type SitterFields } from "./SitterProfileForm";
 
 interface Profile {
   firstName: string;
@@ -13,9 +14,10 @@ interface Profile {
   email: string;
   neighborhood: string;
   birthday: string;
-  phone: string;
+  age: number;
+  years: number;
   startDate: string;
-  bio: string;
+  editable: SitterFields;
   rates: { serviceType: string; rate: number }[];
 }
 
@@ -31,6 +33,8 @@ function Field({ label, value }: { label: string; value: string }) {
 export default function ProfileCard({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [tab, setTab] = useState<"info" | "details">("info");
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [error, setError] = useState("");
   const [editingRates, setEditingRates] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -39,6 +43,7 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
     const d: Record<string, string> = {};
     for (const r of profile.rates) d[r.serviceType] = String(r.rate);
     setDraft(d);
+    setError("");
     setEditingRates(true);
   }
 
@@ -47,15 +52,14 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
       .filter(([, v]) => v !== "" && Number.isFinite(parseFloat(v)))
       .map(([serviceType, v]) => ({ serviceType, rate: parseFloat(v) }));
     setBusy(true);
-    await fetch("/api/rates", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rates }),
-    });
+    const res = await api("PUT", "/api/rates", { rates });
     setBusy(false);
+    if (!res.ok) return setError(res.error);
     setEditingRates(false);
     router.refresh();
   }
+
+  const { bio, phone, headline, schoolYear, minKidAge, skills, certifications } = profile.editable;
 
   return (
     <div
@@ -66,10 +70,9 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
         border: "1px solid var(--border-soft)",
         boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
         width: "100%",
-        height: "100%",
         display: "flex",
         gap: 32,
-        alignItems: "center",
+        alignItems: "flex-start",
       }}
     >
       <div style={{ flex: 0.9, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
@@ -123,17 +126,19 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
       </div>
 
       <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-        {tab === "info" ? (
+        {editingProfile ? (
+          <SitterProfileForm initial={profile.editable} onClose={() => setEditingProfile(false)} />
+        ) : tab === "info" ? (
           <>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ fontWeight: 500, fontSize: 13, color: "#482f2f" }}>Bio</div>
-              <div style={{ maxHeight: 100, overflow: "auto", fontSize: 15, marginBottom: 14 }}>{profile.bio || "—"}</div>
+              <div style={{ maxHeight: 100, overflow: "auto", fontSize: 15, marginBottom: 14 }}>{bio || "Nothing written yet"}</div>
             </div>
             <div style={{ display: "flex", gap: 25 }}>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
                 <Field label="Neighborhood" value={profile.neighborhood} />
                 <Field label="Birthday" value={formatDate(profile.birthday)} />
-                <Field label="Phone" value={profile.phone || "—"} />
+                <Field label="Phone" value={phone || "Not added"} />
               </div>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
                 <Field label="Start Date" value={formatDate(profile.startDate)} />
@@ -155,6 +160,7 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
                       />
                     </div>
                   ))}
+                  {error ? <div className="form-error" role="alert">{error}</div> : null}
                   <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
                     <button className="btn-action" disabled={busy} onClick={saveRates}>
                       Submit
@@ -170,24 +176,32 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
                   <button className="btn-block" style={{ marginTop: 12 }} onClick={beginEditRates}>
                     Update Preferred Rates
                   </button>
+                  <button className="btn-block" style={{ marginTop: 12 }} onClick={() => setEditingProfile(true)}>
+                    Edit Profile
+                  </button>
                 </>
               )}
             </div>
           </>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {headline ? <div style={{ fontSize: 17, fontWeight: 600 }}>{headline}</div> : null}
             <div style={{ display: "flex", gap: 25 }}>
               <div style={{ flex: 1 }}>
-                <Field label="Age" value={String(dayjs().diff(profile.birthday, "year"))} />
+                <Field label="Age" value={String(profile.age)} />
               </div>
               <div style={{ flex: 1 }}>
-                <Field label="Years of Experience" value={String(computeAgeFromYears(profile.startDate))} />
+                <Field label="Years of Experience" value={String(profile.years)} />
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ fontWeight: 500, fontSize: 13, color: "#482f2f" }}>Bio</div>
-              <div style={{ maxHeight: 100, overflow: "auto", fontSize: 15 }}>{profile.bio || "—"}</div>
+              <div style={{ maxHeight: 100, overflow: "auto", fontSize: 15 }}>{bio || "Nothing written yet"}</div>
             </div>
+            {schoolYear ? <Field label="School year" value={schoolYear} /> : null}
+            {skills.length ? <Field label="Good at" value={skills.join(", ")} /> : null}
+            {certifications.length ? <Field label="Training" value={certifications.join(", ")} /> : null}
+            {minKidAge ? <Field label="Comfortable with" value={`Kids ${minKidAge} and up`} /> : null}
             <div>
               <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 10 }}>Preferred Rates</div>
               <RatesTable rates={profile.rates} />

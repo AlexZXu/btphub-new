@@ -29,10 +29,18 @@ export async function dbConnect(): Promise<typeof mongoose> {
       // Without a name in the URI, MongoDB would silently use a database called "test".
       const hasDbName = /^mongodb(\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);
       const conn = await mongoose.connect(uri, hasDbName ? {} : { dbName: "btphub" });
-      const { seedIfEmpty } = await import("@/lib/seed");
-      await seedIfEmpty();
+      // Only the embedded dev database fills itself. A real one is filled on
+      // purpose with `npm run db:fill`.
+      if (!process.env.MONGODB_URI && process.env.NODE_ENV !== "production") {
+        const { seedIfEmpty } = await import("@/lib/seed");
+        await seedIfEmpty();
+      }
       return conn;
-    })();
+    })().catch((err) => {
+      // Let the next request try again, or one bad start breaks the server for good.
+      globalForDb._mongooseConn = undefined;
+      throw err;
+    });
   }
   return globalForDb._mongooseConn;
 }

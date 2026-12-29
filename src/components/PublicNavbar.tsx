@@ -7,9 +7,8 @@ import { CloseIcon, MenuIcon } from "@/components/icons";
 import logo from "../../public/logo.png";
 
 const LINKS = [
-  ["/neighborhoods?service=babysitting", "Find a sitter"],
+  ["/neighborhoods", "Find a sitter"],
   ["/signup?role=provider", "Find a job"],
-  ["/neighborhoods", "Neighborhoods"],
   ["/#how-it-works", "How it works"],
 ];
 

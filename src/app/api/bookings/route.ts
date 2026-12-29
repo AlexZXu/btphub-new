@@ -1,56 +1,40 @@
-import { NextRequest, NextResponse } from "next/server";
-import dayjs from "dayjs";
-import { dbConnect } from "@/lib/db";
-import { getSession } from "@/lib/auth";
-import { Booking, Customer, Provider } from "@/models";
+import { ApiError, created, memberRoute } from "@/lib/api";
+import { hasStarted } from "@/lib/booking-rules";
+import { approvedCustomer } from "@/lib/members";
+import { notify } from "@/lib/notify";
+import { describeBooking } from "@/lib/format";
 import { coversWindow, expandProviderSchedule } from "@/lib/schedule";
+import { bookingSchema } from "@/lib/schemas";
+import { localNow } from "@/lib/time";
+import { Booking, Provider } from "@/models";
 
-/** Customer books a sitter. Unlike the original, this validates the window
- *  against the provider's expanded availability and existing bookings. */
-export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.role !== "customer" || !session.customerId) {
-    return NextResponse.json({ error: "Only customers can request bookings." }, { status: 403 });
-  }
+/** A family asks a sitter for a time. */
+export const POST = memberRoute(["customer"], { body: bookingSchema }, async ({ session, body }) => {
+  const { providerId, date, startTime, endTime, serviceCategory, note } = body;
+  if (hasStarted(body, localNow())) throw new ApiError(400, "That time has already passed.");
 
-  const { providerId, date, startTime, endTime, serviceCategory } = await req.json().catch(() => ({}));
-  if (!providerId || !date || !startTime || !endTime || !serviceCategory) {
-    return NextResponse.json({ error: "Please fill in all required fields." }, { status: 400 });
-  }
-  if (startTime >= endTime) {
-    return NextResponse.json({ error: "Start time must be before end time." }, { status: 400 });
-  }
-  if (date < dayjs().format("YYYY-MM-DD")) {
-    return NextResponse.json({ error: "Booking date must not be in the past." }, { status: 400 });
-  }
+  const customer = await approvedCustomer(session);
+  // Same answer for a sitter who is missing, not approved, or somewhere else:
+  // none of those are this family's to know.
+  const provider = await Provider.findOne({ _id: providerId, status: "active", neighborhood: customer.neighborhood });
+  if (!provider) throw new ApiError(404, "We couldn't find that sitter in your neighborhood.");
 
-  await dbConnect();
-  const [customer, provider] = await Promise.all([
-    Customer.findById(session.customerId),
-    Provider.findById(providerId),
-  ]);
-  if (!customer || !provider) {
-    return NextResponse.json({ error: "Provider not found." }, { status: 404 });
-  }
+  const rate = provider.rates.find((r) => r.serviceType === serviceCategory)?.rate;
+  if (rate === undefined) throw new ApiError(400, `This sitter hasn't set a rate for ${serviceCategory}.`);
 
   const slots = await expandProviderSchedule(String(provider._id), date, date);
   if (!coversWindow(slots, date, startTime, endTime)) {
-    return NextResponse.json(
-      { error: "The sitter is not available for that time block." },
-      { status: 409 },
-    );
+    throw new ApiError(409, "The sitter isn't available for that whole time.");
   }
-  const clash = await Booking.exists({
+  const overlapping = {
     provider: provider._id,
     date,
     status: { $in: ["pending", "accepted"] },
     startTime: { $lt: endTime },
     endTime: { $gt: startTime },
-  });
-  if (clash) {
-    return NextResponse.json({ error: "The sitter already has a booking in that window." }, { status: 409 });
-  }
+  };
+  const TAKEN = "The sitter already has a booking or request at that time.";
+  if (await Booking.exists(overlapping)) throw new ApiError(409, TAKEN);
 
   const booking = await Booking.create({
     customer: customer._id,
@@ -60,7 +44,22 @@ export async function POST(req: NextRequest) {
     startTime,
     endTime,
     serviceCategory,
-    status: "pending",
+    note,
+    rate,
+    history: [{ status: "pending", by: "customer", at: new Date() }],
   });
-  return NextResponse.json({ id: String(booking._id) }, { status: 201 });
-}
+  // Two families can pass the check above at the same moment. Look again now that
+  // this request is saved, and back out if someone else has the time.
+  if (await Booking.exists({ ...overlapping, _id: { $ne: booking._id } })) {
+    await booking.deleteOne();
+    throw new ApiError(409, TAKEN);
+  }
+
+  await notify(provider.user, {
+    type: "booking",
+    subject: "New babysitting request",
+    text: `${session.firstName} asked if you can sit ${describeBooking(body)}.`,
+    href: "/home/provider/pending",
+  });
+  return created(booking._id);
+});

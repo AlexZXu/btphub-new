@@ -9,28 +9,39 @@ import {
   Availability,
   Booking,
   InfoRequest,
+  Message,
+  Notification,
+  Post,
+  Report,
+  Review,
   type IBooking,
   type ICustomer,
   type IProvider,
 } from "@/models";
+import { hasEnded } from "@/lib/booking-rules";
 import { SERVICE_TYPES } from "@/lib/constants";
-import qaNeighborhoods from "@/lib/seed-data/qa-neighborhoods.json";
+import { localNow, today } from "@/lib/time";
+import { FAMILIES, MESSAGES, POSTS, REPORT, REVIEWS, SITTERS, WAITING } from "@/lib/seed-data/extras";
+import { makeCrowd } from "@/lib/seed-data/crowd";
+import { NEIGHBORHOODS, placeKey } from "@/lib/seed-data/neighborhoods";
 import qaStates from "@/lib/seed-data/qa-states.json";
 
 const DEMO_PASSWORD = "Neighbor1!";
 
 // Every date below is relative to the day the seed runs. Fixed dates left the
 // demo with no openings and no upcoming bookings once they had passed.
-const iso = (offsetDays: number) => dayjs().add(offsetDays, "day").format("YYYY-MM-DD");
+const iso = today;
 
 /** The given weekday (0 = Sunday), `weeks` away: 0 is the next one after today, -1 the one before that. */
 function onWeekday(weekday: number, weeks: number): string {
-  const daysAhead = ((weekday - dayjs().day() + 6) % 7) + 1;
+  const daysAhead = ((weekday - dayjs(today()).day() + 6) % 7) + 1;
   return iso(daysAhead + weeks * 7);
 }
 
+const emailFor = (name: string) => `${name.replace(" ", ".")}@email.com`.toLowerCase();
+
 const birthdayFor = (age: number, monthsPast: number) =>
-  dayjs().subtract(age, "year").subtract(monthsPast, "month").format("YYYY-MM-DD");
+  dayjs(today()).subtract(age, "year").subtract(monthsPast, "month").format("YYYY-MM-DD");
 
 type Hours = [weekday: number, startTime: string, endTime: string, repeats?: "weekly" | "biweekly"];
 
@@ -415,6 +426,22 @@ const CAST: NeighborhoodSeed[] = [
   },
 ];
 
+const castNames = [
+  ...CAST.flatMap((g) => [...g.families.map(([first, last]) => `${first} ${last}`), ...g.sitters.map((s) => s.name.join(" "))]),
+  ...[WAITING.family, WAITING.sitter].map((w) => w.name.join(" ")),
+];
+const CAST_EMAILS = castNames.map(emailFor);
+
+/** Members for every neighborhood the cast doesn't live in. */
+export const CROWD = makeCrowd(NEIGHBORHOODS.filter((n) => !CAST.some((g) => g.name === n.name)), castNames);
+
+/** Emails of every made-up member, so scripts can tell them from real ones. */
+export const SEED_EMAILS = new Set([
+  "admin@btphub.com",
+  ...CAST_EMAILS,
+  ...CROWD.flatMap((g) => [...g.families, ...g.sitters]).map((m) => emailFor(m.name.join(" "))),
+]);
+
 /** Seed demo data on first run against an empty database. */
 export async function seedIfEmpty(): Promise<void> {
   if (await User.exists({})) return;
@@ -436,47 +463,7 @@ export async function seedDemoData(): Promise<void> {
   ];
   await State.insertMany([...wages, ...qaStates.filter((q) => !wages.some((w) => w.code === q.code))]);
 
-  // Intown Atlanta neighborhoods from the City of Atlanta's official
-  // neighborhood dataset (244 total; this is the well-known subset).
-  const intown = [
-    { name: "Virginia-Highland", city: "Atlanta", stateCode: "GA", zip: "30306" },
-    { name: "Morningside/Lenox Park", city: "Atlanta", stateCode: "GA", zip: "30306" },
-    { name: "Poncey-Highland", city: "Atlanta", stateCode: "GA", zip: "30306" },
-    { name: "Inman Park", city: "Atlanta", stateCode: "GA", zip: "30307" },
-    { name: "Candler Park", city: "Atlanta", stateCode: "GA", zip: "30307" },
-    { name: "Lake Claire", city: "Atlanta", stateCode: "GA", zip: "30307" },
-    { name: "Edgewood", city: "Atlanta", stateCode: "GA", zip: "30307" },
-    { name: "Kirkwood", city: "Atlanta", stateCode: "GA", zip: "30317" },
-    { name: "East Atlanta", city: "Atlanta", stateCode: "GA", zip: "30316" },
-    { name: "Ormewood Park", city: "Atlanta", stateCode: "GA", zip: "30316" },
-    { name: "Reynoldstown", city: "Atlanta", stateCode: "GA", zip: "30316" },
-    { name: "Grant Park", city: "Atlanta", stateCode: "GA", zip: "30312" },
-    { name: "Cabbagetown", city: "Atlanta", stateCode: "GA", zip: "30312" },
-    { name: "Sweet Auburn", city: "Atlanta", stateCode: "GA", zip: "30312" },
-    { name: "Old Fourth Ward", city: "Atlanta", stateCode: "GA", zip: "30308" },
-    { name: "Midtown", city: "Atlanta", stateCode: "GA", zip: "30309" },
-    { name: "Ansley Park", city: "Atlanta", stateCode: "GA", zip: "30309" },
-    { name: "Piedmont Heights", city: "Atlanta", stateCode: "GA", zip: "30324" },
-    { name: "Atlantic Station", city: "Atlanta", stateCode: "GA", zip: "30363" },
-    { name: "Home Park", city: "Atlanta", stateCode: "GA", zip: "30318" },
-    { name: "Berkeley Park", city: "Atlanta", stateCode: "GA", zip: "30318" },
-    { name: "Underwood Hills", city: "Atlanta", stateCode: "GA", zip: "30318" },
-    { name: "Castleberry Hill", city: "Atlanta", stateCode: "GA", zip: "30313" },
-    { name: "West End", city: "Atlanta", stateCode: "GA", zip: "30310" },
-    { name: "Adair Park", city: "Atlanta", stateCode: "GA", zip: "30310" },
-    { name: "Westview", city: "Atlanta", stateCode: "GA", zip: "30310" },
-    { name: "Sylvan Hills", city: "Atlanta", stateCode: "GA", zip: "30310" },
-    { name: "Garden Hills", city: "Atlanta", stateCode: "GA", zip: "30305" },
-    { name: "Peachtree Hills", city: "Atlanta", stateCode: "GA", zip: "30305" },
-    { name: "North Buckhead", city: "Atlanta", stateCode: "GA", zip: "30342" },
-    { name: "Chastain Park", city: "Atlanta", stateCode: "GA", zip: "30327" },
-    { name: "Summerhill", city: "Atlanta", stateCode: "GA", zip: "30315" },
-  ];
-  // The rest are the metro Atlanta neighborhoods from the old qa.btphub.com.
-  const nbhs = await Neighborhood.insertMany([
-    ...qaNeighborhoods,
-    ...intown.filter((n) => !qaNeighborhoods.some((q) => q.name === n.name && q.zip === n.zip)),
-  ]);
+  const nbhs = await Neighborhood.insertMany(NEIGHBORHOODS);
   const nbhByName = new Map(nbhs.map((n) => [n.name, n]));
 
   await User.create({
@@ -486,16 +473,18 @@ export async function seedDemoData(): Promise<void> {
     lastName: "User",
     role: "admin",
     emailConfirmed: true,
+    demo: true,
   });
 
   const mkUser = (first: string, last: string, role: "customer" | "provider") =>
     User.create({
-      email: `${first}.${last}@email.com`.toLowerCase(),
+      email: emailFor(`${first} ${last}`),
       passwordHash: hash,
       firstName: first,
       lastName: last,
       role,
       emailConfirmed: true,
+      demo: true,
     });
 
   // Keyed by full name so the bookings below read like a list.
@@ -520,7 +509,7 @@ export async function seedDemoData(): Promise<void> {
         birthday: birthdayFor(s.age, (i % 9) + 1),
         bio: s.bio,
         phone: "(404) 555-0142",
-        startDate: dayjs().subtract(s.years, "year").subtract(3, "month").format("YYYY-MM-DD"),
+        startDate: dayjs(today()).subtract(s.years, "year").subtract(3, "month").format("YYYY-MM-DD"),
         rates: s.rates.map((rate, j) => ({ serviceType: SERVICE_TYPES[j], rate })),
       });
       sitters.set(s.name.join(" "), provider);
@@ -640,7 +629,272 @@ export async function seedDemoData(): Promise<void> {
     { email: "j.nguyen@email.com", neighborhoodName: "Oak Grove", city: "East Point", stateCode: "GA", zip: "30344", comments: "Referred by a Virginia-Highland member." },
   ]);
 
+  await seedExtras();
+  await seedCrowd();
+
   console.log(
     `[seed] demo data created — log in as alex.xu@email.com / jake.thompson@email.com / admin@btphub.com (password: ${DEMO_PASSWORD})`,
+  );
+}
+
+/** The year a bio mentions, or the usual one for the sitter's age. */
+function schoolYearFor(bio: string, age: number): string {
+  const said = ["Freshman", "Sophomore", "Junior", "Senior"].find((y) => new RegExp(`\\b${y}\\b`, "i").test(bio));
+  return said ?? (age >= 17 ? "Senior" : age === 16 ? "Junior" : age === 15 ? "Sophomore" : "Freshman");
+}
+
+/**
+ * Profile details, reviews, posts and messages for the cast. Safe to
+ * run on a database that already has them: it fills blanks and never replaces.
+ */
+export async function seedExtras(): Promise<void> {
+  const users = await User.find({ email: { $in: [...CAST_EMAILS, "admin@btphub.com"] } });
+  const userByEmail = new Map(users.map((u) => [u.email, u]));
+  const userOf = (name: string) => userByEmail.get(emailFor(name))!;
+  const nameOf = new Map(users.map((u) => [String(u._id), `${u.firstName} ${u.lastName}`]));
+  const userIds = users.map((u) => u._id);
+
+  await User.updateMany({ _id: { $in: userIds }, demo: { $ne: true } }, { $set: { demo: true } });
+
+  const [families, sitters] = await Promise.all([
+    Customer.find({ user: { $in: userIds } }),
+    Provider.find({ user: { $in: userIds } }),
+  ]);
+  const blank = { $in: ["", null] };
+  await Promise.all([
+    ...families.map((f) => {
+      const [kidsAges, pets = "", houseNotes = ""] = FAMILIES[nameOf.get(String(f.user))!] ?? [[]];
+      return Customer.updateOne(
+        { _id: f._id, "kidsAges.0": { $exists: false }, pets: blank, houseNotes: blank },
+        { $set: { kidsAges, pets, houseNotes } },
+      );
+    }),
+    ...sitters.map((s) => {
+      const extra = SITTERS[nameOf.get(String(s.user))!];
+      if (!extra) return null;
+      const [headline, skills, certifications = [], minKidAge = 2] = extra;
+      const schoolYear = schoolYearFor(s.bio, dayjs(today()).diff(s.birthday, "year"));
+      return Provider.updateOne(
+        { _id: s._id, headline: blank },
+        { $set: { headline, skills, certifications, minKidAge, schoolYear } },
+      );
+    }),
+  ]);
+
+  const familyOf = new Map(families.map((f) => [nameOf.get(String(f.user)), f]));
+  const sitterOf = new Map(sitters.map((s) => [nameOf.get(String(s.user)), s]));
+
+  // Bookings from before rates and history were kept.
+  const bookings = await Booking.find({ customer: { $in: families.map((f) => f._id) } }).sort({ date: 1, startTime: 1 });
+  await Promise.all(
+    bookings.map((b) => {
+      const rate = sitters.find((s) => s._id.equals(b.provider))?.rates.find((x) => x.serviceType === b.serviceCategory)?.rate;
+      const asked = b._id.getTimestamp();
+      const history = [{ status: "pending", by: "customer", at: asked }];
+      if (b.status !== "pending") history.push({ status: b.status, by: b.status === "cancelled" ? "customer" : "provider", at: asked });
+      return Promise.all([
+        rate === undefined ? null : Booking.updateOne({ _id: b._id, rate: null }, { $set: { rate } }),
+        Booking.updateOne({ _id: b._id, "history.0": { $exists: false } }, { $set: { history } }),
+      ]);
+    }),
+  );
+  const now = localNow();
+  const between = (family: string, sitter: string, ended: boolean) =>
+    bookings.find(
+      (b) =>
+        b.status === "accepted" &&
+        b.customer.equals(familyOf.get(family)?._id) &&
+        b.provider.equals(sitterOf.get(sitter)?._id) &&
+        hasEnded(b, now) === ended,
+    );
+
+  if (!(await Review.exists({}))) {
+    await Review.insertMany(
+      REVIEWS.flatMap(([family, sitter, rating, text]) => {
+        const b = between(family, sitter, true);
+        return b ? { booking: b._id, customer: b.customer, provider: b.provider, rating, text } : [];
+      }),
+    );
+  }
+
+  if (!(await Message.exists({}))) {
+    await Message.insertMany(
+      MESSAGES.flatMap(({ family, sitter, lines }) => {
+        const b = between(family, sitter, false);
+        if (!b) return [];
+        return lines.map(([from, text], i) => ({
+          booking: b._id,
+          sender: userOf(from === "family" ? family : sitter)._id,
+          text,
+          createdAt: new Date(Date.now() - (lines.length - i) * 20 * 60_000),
+        }));
+      }),
+    );
+  }
+
+  const nbhs = await Neighborhood.find({ name: { $in: [...POSTS.map((p) => p.neighborhood), WAITING.neighborhood] } });
+  const nbhOf = new Map(nbhs.map((n) => [n.name, n]));
+
+  if (!(await Post.exists({}))) {
+    await Post.insertMany(
+      POSTS.map(({ neighborhood, author, type, text, hoursAgo, weekday, startTime, endTime, replies = [] }) => {
+        const postedAt = Date.now() - hoursAgo * 3_600_000;
+        return {
+          neighborhood: nbhOf.get(neighborhood)!._id,
+          author: userOf(author)._id,
+          type,
+          text,
+          date: weekday === undefined ? undefined : onWeekday(weekday, 0),
+          startTime,
+          endTime,
+          createdAt: new Date(postedAt),
+          replies: replies.map(([name, reply], i) => ({
+            author: userOf(name)._id,
+            text: reply,
+            createdAt: new Date(postedAt + (i + 1) * 40 * 60_000),
+          })),
+        };
+      }),
+    );
+  }
+
+  if (!(await Report.exists({}))) {
+    const post = await Post.findOne({ text: new RegExp(`^${REPORT.post}`) });
+    if (post) {
+      await Report.create({ reporter: userOf(REPORT.reporter)._id, target: "post", targetId: post._id, reason: REPORT.reason });
+    }
+  }
+
+  // Two people waiting to join, so there is someone to approve.
+  const nbh = nbhOf.get(WAITING.neighborhood)!;
+  const home = { neighborhood: nbh._id, city: nbh.city, zip: nbh.zip };
+  const passwordHash = bcrypt.hashSync(DEMO_PASSWORD, 10);
+  for (const role of ["customer", "provider"] as const) {
+    const who = role === "customer" ? WAITING.family : WAITING.sitter;
+    const email = emailFor(who.name.join(" "));
+    if (userByEmail.has(email)) continue;
+    const [firstName, lastName] = who.name;
+    const user = await User.create({ email, passwordHash, firstName, lastName, role, emailConfirmed: role === "customer", demo: true });
+    if (role === "customer") await Customer.create({ ...home, user: user._id, streetAddress: who.street });
+    else {
+      const { age, bio } = WAITING.sitter;
+      await Provider.create({ ...home, user: user._id, streetAddress: who.street, birthday: birthdayFor(age, 4), startDate: today(), bio });
+    }
+  }
+
+  if (!(await Notification.exists({}))) {
+    await Notification.insertMany([
+      { user: userOf("Alex Xu")._id, type: "join-request", text: `Tessa Morgan wants to join ${WAITING.neighborhood} as a family.`, href: "/home/customer/neighbors" },
+      { user: userOf("Alex Xu")._id, type: "message", text: "Sofia sent you a message about a booking.", href: "/home/customer/bookings" },
+      { user: userOf("Jake Thompson")._id, type: "review", text: "Maya left you a 5-star review.", href: "/home/provider/profile", readAt: new Date() },
+      { user: userOf("Jake Thompson")._id, type: "booking", text: "Ethan asked if you can sit on Saturday.", href: "/home/provider/pending" },
+    ]);
+  }
+}
+
+/** Fills the neighborhoods the cast doesn't live in. Also safe to run again: each step only adds what isn't there. */
+export async function seedCrowd(): Promise<void> {
+  const nbhOf = new Map((await Neighborhood.find()).map((n) => [placeKey(n), n]));
+  const members = CROWD.flatMap((g) => {
+    const nbh = nbhOf.get(placeKey(g.neighborhood));
+    if (!nbh) return []; // an admin removed it
+    const home = { neighborhood: nbh._id, city: nbh.city, zip: nbh.zip, status: "active" as const };
+    return [
+      ...g.families.map((f) => ({ ...f, role: "customer" as const, email: emailFor(f.name.join(" ")), home })),
+      ...g.sitters.map((s) => ({ ...s, role: "provider" as const, email: emailFor(s.name.join(" ")), home })),
+    ];
+  });
+
+  const emails = members.map((m) => m.email);
+  const known = new Set(await User.distinct("email", { email: { $in: emails } }));
+  const passwordHash = bcrypt.hashSync(DEMO_PASSWORD, 10);
+  await User.insertMany(
+    members
+      .filter((m) => !known.has(m.email))
+      .map(({ email, name: [firstName, lastName], role }) => ({ email, passwordHash, firstName, lastName, role, emailConfirmed: true, demo: true })),
+  );
+  const users = await User.find({ email: { $in: emails } }).select("email");
+  const userOf = new Map(users.map((u) => [u.email, u._id]));
+  const userIds = users.map((u) => u._id);
+
+  const [oldFamilies, oldSitters] = await Promise.all([
+    Customer.distinct("user", { user: { $in: userIds } }),
+    Provider.distinct("user", { user: { $in: userIds } }),
+  ]);
+  const withProfile = new Set([...oldFamilies, ...oldSitters].map(String));
+  const newcomers = members.filter((m) => !withProfile.has(String(userOf.get(m.email))));
+  await Promise.all([
+    Customer.insertMany(
+      newcomers.flatMap((m) =>
+        m.role === "customer"
+          ? [{ ...m.home, user: userOf.get(m.email), streetAddress: m.street, kidsAges: m.kidsAges, pets: m.pets, houseNotes: m.houseNotes }]
+          : [],
+      ),
+    ),
+    Provider.insertMany(
+      newcomers.flatMap((m) =>
+        m.role === "provider"
+          ? [
+              {
+                ...m.home,
+                user: userOf.get(m.email),
+                streetAddress: m.street,
+                birthday: birthdayFor(m.age, m.monthsPast),
+                startDate: dayjs(today()).subtract(m.years, "year").subtract(3, "month").format("YYYY-MM-DD"),
+                phone: "(404) 555-0142",
+                bio: m.bio,
+                headline: m.headline,
+                skills: m.skills,
+                certifications: m.certifications,
+                minKidAge: m.minKidAge,
+                schoolYear: schoolYearFor(m.bio, m.age),
+                rates: m.rates.map((rate, i) => ({ serviceType: SERVICE_TYPES[i], rate })),
+              },
+            ]
+          : [],
+      ),
+    ),
+  ]);
+
+  const [families, sitters] = await Promise.all([
+    Customer.find({ user: { $in: userIds } }),
+    Provider.find({ user: { $in: userIds } }),
+  ]);
+  const familyOf = new Map(families.map((f) => [String(f.user), f]));
+  const sitterOf = new Map(sitters.map((s) => [String(s.user), s]));
+
+  const withHours = new Set((await Availability.distinct("provider", { provider: { $in: sitters.map((s) => s._id) } })).map(String));
+  await Availability.insertMany(
+    members.flatMap((m) => {
+      const provider = sitterOf.get(String(userOf.get(m.email)));
+      if (m.role !== "provider" || !provider || withHours.has(String(provider._id))) return [];
+      return m.hours.map(([weekday, startTime, endTime]) => ({
+        provider: provider._id, kind: "recurring" as const, weekday, repeats: "weekly" as const, startDate: iso(-70), endDate: iso(365), startTime, endTime,
+      }));
+    }),
+  );
+
+  const withBookings = new Set((await Booking.distinct("customer", { customer: { $in: families.map((f) => f._id) } })).map(String));
+  const sits = CROWD.flatMap((g) =>
+    g.bookings.flatMap(({ family, sitter, weeks, hours: [weekday, startTime, endTime], status, serviceCategory, review }) => {
+      const customer = familyOf.get(String(userOf.get(emailFor(family.name.join(" ")))));
+      const provider = sitterOf.get(String(userOf.get(emailFor(sitter.name.join(" ")))));
+      if (!customer || !provider || withBookings.has(String(customer._id))) return [];
+      const rate = provider.rates.find((r) => r.serviceType === serviceCategory)?.rate;
+      const at = new Date();
+      const history = [{ status: "pending", by: "customer", at }, ...(status === "accepted" ? [{ status, by: "provider", at }] : [])];
+      const booking = {
+        customer: customer._id, provider: provider._id, neighborhood: customer.neighborhood,
+        date: onWeekday(weekday, weeks), startTime, endTime, status, serviceCategory, rate, history,
+      };
+      return [{ booking, review }];
+    }),
+  );
+  const bookings = await Booking.insertMany(sits.map((s) => s.booking));
+  await Review.insertMany(
+    bookings.flatMap((b, i) => {
+      const { review } = sits[i];
+      return review ? [{ booking: b._id, customer: b.customer, provider: b.provider, rating: review[0], text: review[1] }] : [];
+    }),
   );
 }

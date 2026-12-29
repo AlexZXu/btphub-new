@@ -10,3 +10,14 @@ export const CARE_NEEDS = [
   { key: "pets", label: "Pet sitting", phrase: "pet sitting" },
 ] as const;
 export type CareNeed = (typeof CARE_NEEDS)[number]["key"];
+
+export const SKILLS = [
+  "Homework help", "Reading", "Arts and crafts", "Cooking", "Bedtime", "Toddlers",
+  "Sports", "Swimming", "Music", "Dogs", "Cats", "Spanish", "Mandarin",
+] as const;
+export const CERTIFICATIONS = ["CPR", "First aid", "Babysitting course", "Lifeguard"] as const;
+export const SCHOOL_YEARS = ["Middle school", "Freshman", "Sophomore", "Junior", "Senior", "College"] as const;
+
+export const POST_TYPES = ["need-sitter", "available", "recommendation", "question"] as const;
+export type PostType = (typeof POST_TYPES)[number];
+export const REPORT_TARGETS = ["member", "post", "booking", "review"] as const;

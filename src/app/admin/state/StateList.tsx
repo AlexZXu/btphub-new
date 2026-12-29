@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { api } from "@/lib/client-api";
 
 interface StateRow {
   code: string;
@@ -13,16 +14,16 @@ export default function StateList({ states }: { states: StateRow[] }) {
   const router = useRouter();
   const [editingCode, setEditingCode] = useState<string | null>(null);
   const [wage, setWage] = useState("");
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function save(code: string) {
     setBusy(true);
-    await fetch(`/api/admin/states/${code}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ minHourlyWage: wage }),
-    });
+    // An empty box would otherwise be saved as $0.
+    const res = await api("PATCH", `/api/admin/states/${code}`, { minHourlyWage: wage || "none" });
     setBusy(false);
+    setError(res.ok ? "" : res.error);
+    if (!res.ok) return;
     setEditingCode(null);
     router.refresh();
   }
@@ -57,7 +58,8 @@ export default function StateList({ states }: { states: StateRow[] }) {
             </div>
           </div>
           {editingCode === s.code ? (
-            <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              {error ? <div className="form-error" role="alert">{error}</div> : null}
               <button className="btn-action" disabled={busy} onClick={() => save(s.code)}>
                 Submit
               </button>
@@ -69,6 +71,7 @@ export default function StateList({ states }: { states: StateRow[] }) {
             <button
               className="btn-action"
               onClick={() => {
+                setError("");
                 setEditingCode(s.code);
                 setWage(String(s.minHourlyWage));
               }}

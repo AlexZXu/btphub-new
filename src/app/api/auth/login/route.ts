@@ -1,43 +1,25 @@
-import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { dbConnect } from "@/lib/db";
-import { Customer, Provider, User } from "@/models";
-import { SessionUser, setAuthCookies } from "@/lib/auth";
+import { ApiError, route } from "@/lib/api";
+import { setAuthCookies } from "@/lib/auth";
+import { buildSession, isBlockedDemo } from "@/lib/members";
+import { clientIp, limitAttempts } from "@/lib/rate-limit";
+import { loginSchema } from "@/lib/schemas";
+import { User } from "@/models";
 
-export async function POST(req: NextRequest) {
-  const { email, password } = await req.json().catch(() => ({}));
-  if (!email || !password) {
-    return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
-  }
-  await dbConnect();
-  const user = await User.findOne({ email: String(email).toLowerCase() });
-  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
-    return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
-  }
+// Compared against when the email is unknown, so both cases take equally long.
+const NO_USER_HASH = bcrypt.hashSync("no such user", 10);
 
-  const session: SessionUser = {
-    userId: String(user._id),
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    role: user.role,
-  };
-  if (user.role === "customer") {
-    const customer = await Customer.findOne({ user: user._id });
-    if (customer) {
-      session.customerId = String(customer._id);
-      session.neighborhoodId = String(customer.neighborhood);
-    }
-  } else if (user.role === "provider") {
-    const provider = await Provider.findOne({ user: user._id });
-    if (provider) {
-      session.providerId = String(provider._id);
-      session.neighborhoodId = String(provider.neighborhood);
-    }
-  }
+export const POST = route(
+  { body: loginSchema, limit: { name: "login", max: 50, minutes: 15 } },
+  async ({ req, body: { email, password } }) => {
+    await limitAttempts(`login:${clientIp(req)}:${email}`, 10, 15);
 
-  
+    const user = await User.findOne({ email });
+    const matches = await bcrypt.compare(password, user?.passwordHash ?? NO_USER_HASH);
+    if (!user || !matches) throw new ApiError(401, "Invalid email or password");
+    if (isBlockedDemo(user)) throw new ApiError(403, "Sample accounts are turned off on this site.");
 
-  await setAuthCookies(session);
-  return NextResponse.json({ role: user.role });
-}
+    await setAuthCookies(await buildSession(user), user.tokenVersion ?? 0);
+    return { role: user.role };
+  },
+);

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The browser tests build into their own folder, so they can run next to `npm run dev`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: ["mongoose", "mongodb-memory-server"],
   async redirects() {
     // Original Vue app URLs kept working.

@@ -51,10 +51,10 @@ export default function WhyRows() {
         <Row
           title="For families"
           points={[
-            "You only see sitters from your own neighborhood",
-            "Rates are listed before you ask",
-            "Book one night out or a Tuesday afternoon",
-            "Find someone for the dog, too",
+            "Sitters who live in your neighborhood",
+            "Every sitter's rate, before you book",
+            "Help for a night out or an afternoon after school",
+            "Pet sitters, too",
           ]}
           cta={{ href: "/signup?role=customer", label: "Sign up as a family" }}
           photo={familyGame}
@@ -65,9 +65,9 @@ export default function WhyRows() {
           title="For sitters"
           points={[
             "Set your own hours and rates",
-            "Say yes only to the jobs you want",
-            "Work close enough to walk home",
-            "Block off exam weeks and practice nights",
+            "Accept only the jobs you want",
+            "Work close to home",
+            "Block off time for exams and practice",
           ]}
           cta={{ href: "/signup?role=provider", label: "Sign up as a sitter" }}
           photo={sitterPark}

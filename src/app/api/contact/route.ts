@@ -1,13 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { dbConnect } from "@/lib/db";
+import { created, route } from "@/lib/api";
+import { contactSchema } from "@/lib/schemas";
 import { ContactMessage } from "@/models";
 
-export async function POST(req: NextRequest) {
-  const { name, email, subject, message } = await req.json().catch(() => ({}));
-  if (!name || !email || !subject || !message) {
-    return NextResponse.json({ error: "Please fill in all required fields." }, { status: 400 });
-  }
-  await dbConnect();
-  await ContactMessage.create({ name, email, subject, message });
-  return NextResponse.json({ ok: true }, { status: 201 });
-}
+export const POST = route(
+  { body: contactSchema, limit: { name: "contact", max: 5, minutes: 60 } },
+  async ({ body }) => created((await ContactMessage.create(body))._id),
+);

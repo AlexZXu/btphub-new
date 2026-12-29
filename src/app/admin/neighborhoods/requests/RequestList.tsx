@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
+import { api } from "@/lib/client-api";
 
 interface RequestRow {
   id: string;
@@ -17,17 +18,15 @@ interface RequestRow {
 export default function RequestList({ requests }: { requests: RequestRow[] }) {
   const router = useRouter();
   const [processing, setProcessing] = useState<RequestRow | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function act(action: "approve" | "deny") {
     if (!processing) return;
     setBusy(true);
-    await fetch(`/api/admin/info-requests/${processing.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
+    const res = await api("PATCH", `/api/admin/info-requests/${processing.id}`, { action });
     setBusy(false);
+    if (!res.ok) return setError(res.error);
     setProcessing(null);
     router.refresh();
   }
@@ -57,7 +56,10 @@ export default function RequestList({ requests }: { requests: RequestRow[] }) {
             </div>
             <div style={{ fontSize: 13, color: "#555", marginTop: 2 }}>Comment: {r.comments || "—"}</div>
           </div>
-          <button className="btn-action" onClick={() => setProcessing(r)}>
+          <button className="btn-action" onClick={() => {
+              setError("");
+              setProcessing(r);
+            }}>
             Process
           </button>
         </div>
@@ -78,6 +80,7 @@ export default function RequestList({ requests }: { requests: RequestRow[] }) {
             <div style={{ fontSize: 13, color: "#555" }}>
               Approving creates the neighborhood and makes it joinable right away.
             </div>
+            {error ? <div className="form-error" role="alert">{error}</div> : null}
             <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
               <button className="btn-action" style={{ flex: 1, padding: "7px 14px" }} disabled={busy} onClick={() => act("approve")}>
                 Approve

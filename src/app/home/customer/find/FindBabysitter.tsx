@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import CalendarMonth from "@/components/CalendarMonth";
 import TimeRangeFields, { EMPTY_TIME, TimeParts, partsToTime24 } from "@/components/TimeRangeFields";
+import { estimateCost } from "@/lib/booking-rules";
+import { api } from "@/lib/client-api";
+import { fromTime24 } from "@/lib/format";
 import type { ProviderCard } from "@/lib/data";
 import type { ScheduleSlot } from "@/lib/schedule";
-import { SERVICE_TYPES } from "@/lib/constants";
-import { computeAgeFromYears, RatesTable, initials } from "./profile-bits";
+import { RatesTable, initials } from "./profile-bits";
 
 function coversWindow(slots: ScheduleSlot[], date: string, s: string | null, e: string | null) {
   return slots.some(
@@ -20,15 +22,20 @@ function coversWindow(slots: ScheduleSlot[], date: string, s: string | null, e: 
 export default function FindBabysitter({
   roster,
   slotsByProvider,
+  initial,
 }: {
   roster: ProviderCard[];
   slotsByProvider: Record<string, ScheduleSlot[]>;
+  /** A day and time to start with, from "Other sitters" on a declined booking. */
+  initial: { date: string; start: string | null; end: string | null } | null;
 }) {
   const router = useRouter();
-  const [filterDate, setFilterDate] = useState("");
-  const [fStart, setFStart] = useState<TimeParts>(EMPTY_TIME);
-  const [fEnd, setFEnd] = useState<TimeParts>(EMPTY_TIME);
-  const [applied, setApplied] = useState<{ date: string; s: string | null; e: string | null } | null>(null);
+  const [filterDate, setFilterDate] = useState(initial?.date ?? "");
+  const [fStart, setFStart] = useState<TimeParts>(initial?.start ? fromTime24(initial.start) : EMPTY_TIME);
+  const [fEnd, setFEnd] = useState<TimeParts>(initial?.end ? fromTime24(initial.end) : EMPTY_TIME);
+  const [applied, setApplied] = useState<{ date: string; s: string | null; e: string | null } | null>(
+    initial && { date: initial.date, s: initial.start, e: initial.end },
+  );
 
   const [profileOf, setProfileOf] = useState<ProviderCard | null>(null);
   const [requestOf, setRequestOf] = useState<ProviderCard | null>(null);
@@ -38,6 +45,7 @@ export default function FindBabysitter({
   const [reqDate, setReqDate] = useState("");
   const [rStart, setRStart] = useState<TimeParts>(EMPTY_TIME);
   const [rEnd, setREnd] = useState<TimeParts>(EMPTY_TIME);
+  const [note, setNote] = useState("");
   const [reqError, setReqError] = useState("");
   const [reqOk, setReqOk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,26 +73,23 @@ export default function FindBabysitter({
       return;
     }
     setBusy(true);
-    const res = await fetch("/api/bookings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        providerId: requestOf.id,
-        date: reqDate,
-        startTime: s,
-        endTime: e,
-        serviceCategory: serviceType,
-      }),
+    const res = await api("POST", "/api/bookings", {
+      providerId: requestOf.id,
+      date: reqDate,
+      startTime: s,
+      endTime: e,
+      serviceCategory: serviceType,
+      note,
     });
     setBusy(false);
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      setReqError(body?.error ?? "Something went wrong.");
-      return;
-    }
+    if (!res.ok) return setReqError(res.error);
     setReqOk(true);
     router.refresh();
   }
+
+  const rate = requestOf?.rates.find((r) => r.serviceType === serviceType)?.rate;
+  const [from, to] = [partsToTime24(rStart), partsToTime24(rEnd)];
+  const estimate = rate !== undefined && from && to && from < to ? estimateCost({ startTime: from, endTime: to }, rate) : null;
 
   function closeRequest() {
     setRequestOf(null);
@@ -126,7 +131,7 @@ export default function FindBabysitter({
           <div className="table">
             {list.length === 0 ? (
               <div className="empty-state" style={{ border: "none" }}>
-                No sitters available for that window — try a different date or time.
+                {applied ? "No sitters are free then. Try a different date or time." : "No sitters have joined your neighborhood yet."}
               </div>
             ) : null}
             {list.map((p) => (
@@ -149,10 +154,14 @@ export default function FindBabysitter({
                   >
                     {initials(p.firstName, p.lastName)}
                   </div>
-                  {p.firstName} {p.lastName}
+                  <div>
+                    {p.firstName} {p.lastName}
+                    {p.rating !== null ? <span className="rating">★ {p.rating.toFixed(1)} ({p.reviews.length})</span> : null}
+                    {p.headline ? <div style={{ fontSize: 13, color: "#6b6b6b" }}>{p.headline}</div> : null}
+                  </div>
                 </div>
                 <div>{p.age}</div>
-                <div>${p.askRate}</div>
+                <div>{p.rates.length ? `$${p.askRate}` : "Not set"}</div>
                 <div style={{ display: "flex", gap: 15 }}>
                   <button className="btn-action" onClick={() => setProfileOf(p)}>
                     View Profile
@@ -161,6 +170,8 @@ export default function FindBabysitter({
                     className="btn-action btn-action--dark"
                     onClick={() => {
                       setRequestOf(p);
+                      setServiceType("");
+                      setNote("");
                       setReqDate(filterDate);
                       setRStart(fStart);
                       setREnd(fEnd);
@@ -185,11 +196,11 @@ export default function FindBabysitter({
       ) : null}
 
       {requestOf && !profileOf ? (
-        <Modal title={reqOk ? "Request Sent!" : `Book ${requestOf.firstName} ${requestOf.lastName}`} onClose={closeRequest}>
+        <Modal title={reqOk ? "Request sent" : `Book ${requestOf.firstName} ${requestOf.lastName}`} onClose={closeRequest}>
           {reqOk ? (
             <div style={{ padding: "16px 0", textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: 16 }}>
-                Your request is awaiting {requestOf.firstName}&apos;s approval — track it under Requested Bookings.
+                We&apos;ll email you when {requestOf.firstName} answers. Until then it&apos;s under Requested Bookings.
               </div>
               <button className="btn-action" onClick={closeRequest}>
                 Close
@@ -212,8 +223,10 @@ export default function FindBabysitter({
                   <option value="" disabled>
                     Select your service
                   </option>
-                  {SERVICE_TYPES.map((t) => (
-                    <option key={t}>{t}</option>
+                  {requestOf.rates.map((r) => (
+                    <option key={r.serviceType} value={r.serviceType}>
+                      {r.serviceType} (${r.rate} an hour)
+                    </option>
                   ))}
                 </select>
               </div>
@@ -225,7 +238,22 @@ export default function FindBabysitter({
                 <div style={labelStyle}>Time Block</div>
                 <TimeRangeFields start={rStart} end={rEnd} onStart={setRStart} onEnd={setREnd} />
               </div>
-              {reqError ? <div className="form-error">{reqError}</div> : null}
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <label style={labelStyle} htmlFor="booking-note">Note (optional)</label>
+                <textarea
+                  id="booking-note"
+                  className="form-input"
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Dinner is in the fridge, bedtime is 8"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+              {estimate !== null ? (
+                <div style={{ fontSize: 14 }}>About ${estimate.toFixed(2)}. You pay {requestOf.firstName} directly.</div>
+              ) : null}
+              {reqError ? <div className="form-error" role="alert">{reqError}</div> : null}
               <button className="btn-cta" style={{ fontSize: 15, borderRadius: 6 }} disabled={busy} onClick={submitRequest}>
                 Submit Request
               </button>
@@ -240,7 +268,7 @@ export default function FindBabysitter({
 function PublicProfile({ provider, slots }: { provider: ProviderCard; slots: ScheduleSlot[] }) {
   const [tab, setTab] = useState<"info" | "schedule">("info");
   const events = slots.map((s) => ({
-    id: `${s.availabilityId}-${s.date}`,
+    id: `${s.availabilityId}-${s.date}-${s.startTime}`,
     date: s.date,
     startTime: s.startTime,
     endTime: s.endTime,
@@ -298,12 +326,29 @@ function PublicProfile({ provider, slots }: { provider: ProviderCard; slots: Sch
           <>
             <div style={{ display: "flex", gap: 25 }}>
               <Field label="Age" value={String(provider.age)} />
-              <Field label="Years of Experience" value={String(computeAgeFromYears(provider.startDate))} />
+              <Field label="Years of Experience" value={String(provider.years)} />
+              {provider.schoolYear ? <Field label="School year" value={provider.schoolYear} /> : null}
             </div>
-            <Field label="Bio" value={provider.bio || "—"} />
+            {provider.headline ? <div style={{ fontSize: 17, fontWeight: 600 }}>{provider.headline}</div> : null}
+            <Field label="Bio" value={provider.bio || "Nothing written yet"} />
+            {provider.skills.length ? <Field label="Good at" value={provider.skills.join(", ")} /> : null}
+            {provider.certifications.length ? (
+              <Field label="Training they listed (not checked by BTPHub)" value={provider.certifications.join(", ")} />
+            ) : null}
+            {provider.minKidAge ? <Field label="Comfortable with" value={`Kids ${provider.minKidAge} and up`} /> : null}
             <div>
               <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 10 }}>Preferred Rates</div>
               <RatesTable rates={provider.rates} />
+            </div>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 10 }}>Reviews from neighbors</div>
+              {provider.reviews.length === 0 ? <div className="empty-state">No reviews yet</div> : null}
+              {provider.reviews.map((r, i) => (
+                <div key={i} style={{ marginBottom: 10, fontSize: 14.5 }}>
+                  <strong>{r.family}</strong> <span className="rating">{"★".repeat(r.rating)}</span>
+                  {r.text ? <div>{r.text}</div> : null}
+                </div>
+              ))}
             </div>
           </>
         ) : (

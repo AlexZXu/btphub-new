@@ -3,22 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import AuthCard from "@/components/AuthCard";
+import { api } from "@/lib/client-api";
 import { CheckCircleIcon } from "@/components/icons";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    await fetch("/api/auth/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
+    const res = await api("POST", "/api/auth/forgot-password", { email });
     setBusy(false);
+    if (!res.ok) return setError(res.error);
     setSent(true);
   }
 
@@ -63,6 +62,7 @@ export default function ForgotPasswordPage() {
             required
           />
         </div>
+        {error ? <div className="form-alert" role="alert">{error}</div> : null}
         <button type="submit" className="btn-cta" disabled={busy} style={{ marginTop: 4 }}>
           {busy ? (
             <>

@@ -14,6 +14,8 @@ import {
   CheckSmallIcon,
   DotIcon,
 } from "@/components/icons";
+import { api } from "@/lib/client-api";
+import { homeFor } from "@/lib/paths";
 import { EMAIL_RE, passwordErrors } from "@/lib/validation";
 import type { NeighborhoodRow } from "@/lib/data";
 
@@ -25,7 +27,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const YEARS = Array.from({ length: 2026 - 1901 + 1 }, (_, i) => 2026 - i);
+const YEARS = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
 
 const PW_RULES: [label: string, test: (pw: string) => boolean][] = [
   ["At least 6 characters", (pw) => pw.length >= 6],
@@ -90,7 +92,7 @@ export default function SignupWizard({
     if (!month || !day || !year) return setErrors(["Please select your full date of birth."]);
     const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     if (dayjs().diff(date, "year") < 13) {
-      return setErrors(["Sorry — you must be at least 13 years old to babysit through BTPHub."]);
+      return setErrors(["You need to be at least 13 to babysit on BTPHub."]);
     }
     go("email");
   }
@@ -119,31 +121,23 @@ export default function SignupWizard({
   async function join(n: NeighborhoodRow) {
     setBusy(true);
     setSubmitError("");
-    const res = await fetch("/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        role,
-        email,
-        firstName,
-        lastName,
-        password,
-        birthday:
-          role === "provider"
-            ? `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-            : undefined,
-        streetAddress,
-        city,
-        zip,
-        neighborhoodId: n.id,
-      }),
+    const res = await api("POST", "/api/auth/signup", {
+      role,
+      email,
+      firstName,
+      lastName,
+      password,
+      birthday:
+        role === "provider"
+          ? `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+          : undefined,
+      streetAddress,
+      city,
+      zip,
+      neighborhoodId: n.id,
     });
     setBusy(false);
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      setSubmitError(body?.error ?? "Something went wrong. Please try again.");
-      return;
-    }
+    if (!res.ok) return setSubmitError(res.error);
     setJoinedName(n.name);
     go("done");
   }
@@ -200,7 +194,7 @@ export default function SignupWizard({
           Step Into Your Neighborhood
         </h1>
         <p className="auth-subtitle" style={{ maxWidth: "60ch", margin: "8px 0 24px" }}>
-          Find your neighborhood below and join it to finish creating your account.
+          Choose your neighborhood to finish signing up.
         </p>
         {submitError ? (
           <div className="form-alert" role="alert" style={{ maxWidth: 640, marginBottom: 14 }}>
@@ -247,13 +241,13 @@ export default function SignupWizard({
         step === "type"
           ? "Pick the option that fits you best."
           : step === "age"
-            ? "Babysitters must be at least 13 years old to join."
+            ? "Sitters need to be 13 or older."
             : step === "email"
               ? "Tell us a little about yourself."
               : step === "password"
-                ? "Choose a strong password to keep your account safe."
+                ? "Choose a password."
                 : step === "address"
-                  ? "Your address helps us match you with your neighborhood."
+                  ? "Your neighbors use this to confirm you live there."
                   : undefined
       }
     >
@@ -266,7 +260,7 @@ export default function SignupWizard({
               </span>
               <span className="role-card-title">I&apos;m Looking for Care</span>
               <span className="role-card-desc">
-                Find trusted teen babysitters who live right in your neighborhood.
+                Find teen babysitters in your neighborhood.
               </span>
             </button>
             <button type="button" className="role-card role-card--jobs" onClick={() => pickRole("provider")}>
@@ -275,7 +269,7 @@ export default function SignupWizard({
               </span>
               <span className="role-card-title">I&apos;m Looking for Jobs</span>
               <span className="role-card-desc">
-                Earn money babysitting for families just a few doors down.
+                Earn money babysitting for families near you.
               </span>
             </button>
           </div>
@@ -340,7 +334,7 @@ export default function SignupWizard({
                 ))}
               </select>
             </div>
-            <div className="field-hint">We only use this to confirm you&apos;re old enough to babysit.</div>
+            <div className="field-hint">Your profile shows your age, not your birthday.</div>
           </div>
           {errorBlock}
           <button type="submit" className="btn-cta" style={{ marginTop: 4 }}>
@@ -533,11 +527,11 @@ export default function SignupWizard({
         <>
           <CheckCircleIcon size={64} />
           <p style={{ fontSize: 14.5, lineHeight: 1.55, color: "#555", textAlign: "center", margin: 0, maxWidth: "42ch" }}>
-            Welcome to <strong>{joinedName}</strong>! We&apos;ll email you as soon as someone from your community
-            approves your request to join.
+            We sent you a link to confirm your email. We&apos;ll email you again once you&apos;re approved to join{" "}
+            <strong>{joinedName}</strong>.
           </p>
-          <Link href="/login" className="btn-cta" style={{ marginTop: 6 }}>
-            Log In
+          <Link href={homeFor(role!)} className="btn-cta" style={{ marginTop: 6 }}>
+            Go to Your Page
           </Link>
         </>
       ) : null}

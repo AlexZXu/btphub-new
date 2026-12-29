@@ -521,7 +521,7 @@
 /* ---------- Rules ---------- */
 .rules {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 32px;
   margin-top: 32px;
 }
@@ -598,6 +598,11 @@
   color: #fff;
   font-size: 38px;
   font-weight: 700;
+  margin-bottom: 6px;
+}
+.nbh-banner-sub {
+  color: #fff;
+  font-size: 17px;
   margin-bottom: 20px;
 }
 .nbh-filters {
@@ -687,7 +692,7 @@
 }
 .site-foot-main {
   display: grid;
-  grid-template-columns: 1.4fr repeat(4, 1fr);
+  grid-template-columns: 1.4fr repeat(3, 1fr);
   gap: 32px;
   padding-top: 48px;
   padding-bottom: 40px;
@@ -750,14 +755,14 @@
   .service-tiles {
     grid-template-columns: repeat(3, 1fr);
   }
-  .nbh-grid,
-  .rules {
+  .nbh-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .nbh-cities {
     columns: 2;
   }
   .land-steps,
+  .rules,
   .feature-row,
   .sample,
   .faq {

@@ -4,9 +4,10 @@ const COLUMNS = [
   {
     title: "Families",
     links: [
-      ["/neighborhoods?service=babysitting", "Find a sitter"],
+      ["/neighborhoods", "Find a sitter"],
       ["/neighborhoods?service=pets", "Find a pet sitter"],
       ["/signup?role=customer", "Sign up as a family"],
+      ["/request-neighborhood", "Request your neighborhood"],
     ],
   },
   {
@@ -14,13 +15,6 @@ const COLUMNS = [
     links: [
       ["/signup?role=provider", "Sign up to babysit"],
       ["/#how-it-works", "How it works"],
-    ],
-  },
-  {
-    title: "Neighborhoods",
-    links: [
-      ["/neighborhoods", "See all neighborhoods"],
-      ["/request-neighborhood", "Request yours"],
     ],
   },
   {

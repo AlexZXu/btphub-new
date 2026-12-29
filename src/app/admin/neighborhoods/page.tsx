@@ -1,9 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { listNeighborhoods, listStates } from "@/lib/data";
+import { listNeighborhoods, listStates, requireAdmin } from "@/lib/data";
 import AdminNeighborhoods from "./AdminNeighborhoods";
 
 export default async function AdminNeighborhoodsPage() {
+  await requireAdmin();
   const [neighborhoods, states] = await Promise.all([listNeighborhoods(), listStates()]);
   return (
     <AdminNeighborhoods

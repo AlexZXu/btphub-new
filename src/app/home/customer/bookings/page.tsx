@@ -1,13 +1,15 @@
 import { redirect } from "next/navigation";
 import Tabs from "@/components/Tabs";
 import BookingTable from "@/components/BookingTable";
-import { BookingScope, getCustomerBookings, getViewer } from "@/lib/data";
+import AwaitingApproval from "@/components/AwaitingApproval";
+import { type BookingScope, getBookings, getViewer } from "@/lib/data";
 
-const TABS = [
-  { key: "upcoming", label: "Upcoming Bookings", scope: "upcoming" as BookingScope },
-  { key: "requested", label: "Requested Bookings", scope: "pending" as BookingScope },
-  { key: "past", label: "Past Bookings", scope: "past" as BookingScope },
-  { key: "cancelled", label: "Cancelled Bookings", scope: "cancelled" as BookingScope },
+const TABS: { key: string; label: string; scope: BookingScope; actions?: "cancel" | "review" | "rebook" }[] = [
+  { key: "upcoming", label: "Upcoming Bookings", scope: "upcoming", actions: "cancel" },
+  { key: "requested", label: "Requested Bookings", scope: "pending", actions: "cancel" },
+  { key: "past", label: "Past Bookings", scope: "past", actions: "review" },
+  { key: "declined", label: "Declined Bookings", scope: "declined", actions: "rebook" },
+  { key: "cancelled", label: "Cancelled Bookings", scope: "cancelled" },
 ];
 
 export default async function CustomerBookingsPage({
@@ -17,9 +19,10 @@ export default async function CustomerBookingsPage({
 }) {
   const viewer = await getViewer();
   if (!viewer?.customer) redirect("/login");
+  if (viewer.customer.status !== "active") return <AwaitingApproval who="customer" status={viewer.customer.status} />;
   const { tab = "upcoming" } = await searchParams;
   const active = TABS.find((t) => t.key === tab) ?? TABS[0];
-  const rows = await getCustomerBookings(String(viewer.customer._id), active.scope);
+  const rows = await getBookings("customer", String(viewer.customer._id), active.scope);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
@@ -29,8 +32,8 @@ export default async function CustomerBookingsPage({
         <BookingTable
           rows={rows}
           who="customer"
-          showStatus={active.key === "upcoming" || active.key === "requested"}
-          cancelable={active.key === "upcoming" || active.key === "requested"}
+          showStatus={active.key !== "past" && active.key !== "cancelled"}
+          actions={active.actions}
         />
       </div>
     </div>

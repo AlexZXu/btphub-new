@@ -71,7 +71,7 @@ export default function AdminProviders({
             <InfoCol label="Name" value={p.name} />
             <InfoCol label="Provider Address" value={p.streetAddress} />
             <InfoCol label="NBH Name" value={p.neighborhoodName} />
-            <InfoCol label="Status" value={p.status === "active" ? "Active" : "Pending"} />
+            <InfoCol label="Status" value={{ active: "Active", pending: "Waiting", declined: "Declined" }[p.status]} />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
             <a className="btn-action" href={`mailto:${p.email}`}>

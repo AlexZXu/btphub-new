@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
+import { api } from "@/lib/client-api";
 import type { NeighborhoodRow } from "@/lib/data";
 
 interface StateOpt {
@@ -58,32 +59,18 @@ export default function AdminNeighborhoods({
     setBusy(true);
     const res =
       editing === "new"
-        ? await fetch("/api/admin/neighborhoods", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(form),
-          })
-        : await fetch(`/api/admin/neighborhoods/${(editing as NeighborhoodRow).id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(form),
-          });
+        ? await api("POST", "/api/admin/neighborhoods", form)
+        : await api("PATCH", `/api/admin/neighborhoods/${(editing as NeighborhoodRow).id}`, form);
     setBusy(false);
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      return setError(body?.error ?? "Something went wrong.");
-    }
+    if (!res.ok) return setError(res.error);
     setEditing(null);
     router.refresh();
   }
 
   async function remove(n: NeighborhoodRow) {
-    const res = await fetch(`/api/admin/neighborhoods/${n.id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      alert(body?.error ?? "Delete failed.");
-      return;
-    }
+    if (!confirm(`Delete ${n.name}?`)) return;
+    const res = await api("DELETE", `/api/admin/neighborhoods/${n.id}`);
+    if (!res.ok) return alert(res.error);
     router.refresh();
   }
 

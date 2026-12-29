@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import FormPageShell from "@/components/FormPageShell";
+import { api } from "@/lib/client-api";
 
 const LABEL_STYLE: React.CSSProperties = { fontSize: 17, fontWeight: 500, color: "#333" };
 
@@ -18,6 +19,8 @@ function RequestNeighborhoodForm() {
     comments: "",
   });
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   function set(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -26,19 +29,18 @@ function RequestNeighborhoodForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await fetch("/api/info-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
+    setBusy(true);
+    const res = await api("POST", "/api/info-requests", form);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
     setSent(true);
   }
 
   return (
-    <FormPageShell title="Request Neighborhood" subtitle="Help us expand to your neighborhood!">
+    <FormPageShell title="Request Neighborhood" subtitle="Tell us where you live and we'll look at adding it.">
       {sent ? (
         <div style={{ padding: "24px 0", fontSize: 18, color: "#2f4b2f", fontWeight: 600 }}>
-          Request received — we&apos;ll be in touch!
+          We got your request and will email you about it.
         </div>
       ) : (
         <form onSubmit={submit} style={{ width: "70%", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -74,7 +76,8 @@ function RequestNeighborhoodForm() {
               onChange={set("comments")}
             />
           </div>
-          <button type="submit" className="btn-cta" style={{ marginTop: 8 }}>
+          {error ? <div className="form-alert" role="alert">{error}</div> : null}
+          <button type="submit" className="btn-cta" disabled={busy} style={{ marginTop: 8 }}>
             Submit Request
           </button>
         </form>

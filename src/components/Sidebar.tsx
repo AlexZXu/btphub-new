@@ -10,6 +10,7 @@ import {
   CalendarIcon,
   GearIcon,
   HomeIcon,
+  PeopleIcon,
   PencilIcon,
   PersonIcon,
 } from "@/components/icons";
@@ -42,6 +43,7 @@ export default function Sidebar({
           { href: base, label: "Home", icon: <HomeIcon {...iconProps} /> },
           { href: `${base}/bookings`, label: "Bookings", icon: <BookmarkIcon {...iconProps} /> },
           { href: `${base}/find`, label: "Find A Babysitter", icon: <PencilIcon {...iconProps} /> },
+          { href: `${base}/neighbors`, label: "Neighbors", icon: <PeopleIcon {...iconProps} /> },
         ]
       : [
           { href: base, label: "Home", icon: <HomeIcon {...iconProps} /> },
@@ -56,12 +58,7 @@ export default function Sidebar({
       activePath: role === "provider" ? undefined : null,
     },
     { href: `${base}/schedule`, label: "Calendar", icon: <CalendarIcon {...iconProps} /> },
-    {
-      href: role === "provider" ? `${base}/profile` : base,
-      label: "Profile",
-      icon: <PersonIcon {...iconProps} />,
-      activePath: role === "provider" ? undefined : null,
-    },
+    { href: `${base}/profile`, label: "Profile", icon: <PersonIcon {...iconProps} /> },
   ];
 
   function isActive(item: Item): boolean {

@@ -11,19 +11,33 @@ npm install
 npm run dev
 ```
 
-That's it — with no `MONGODB_URI` set, the app starts an **embedded MongoDB**
-(data persists in `.mongo-data/`) and seeds demo data on first run. For a real
-database, copy `.env.example` to `.env.local` and set `MONGODB_URI`
-(Atlas or local) — `JWT_SECRET` should also be changed for anything public.
+With no `MONGODB_URI` set, the app starts an embedded MongoDB (data stays in
+`.mongo-data/`) and fills it with sample data the first time.
 
-Demo dates are relative to the day the data was seeded, so they go stale after a
-few weeks. `npm run db:reset` rebuilds the embedded database with fresh dates.
-It deletes everything in it, and refuses to run when `MONGODB_URI` is set.
+Settings go in `.env.local`. Copy `.env.example`, which explains each one:
 
-To fill a real database, set `MONGODB_URI` and run `npm run db:fill`. It only
-fills an empty database. If the URI doesn't name a database, the app uses
-`btphub`. The neighborhoods and states come from the old qa.btphub.com
-(`src/lib/seed-data/`); the people and bookings are made up.
+| Variable | Needed | What it's for |
+|---|---|---|
+| `JWT_SECRET` | in production | Signs login cookies. The server won't start in production without it. |
+| `MONGODB_URI` | in production | Atlas or any MongoDB. If it doesn't name a database, `btphub` is used. |
+| `APP_URL` | in production | The site's address, for links in emails. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | for real emails | Without both, emails are printed to the console in development and not sent in production. |
+| `ALLOW_DEMO_LOGINS` | no | Set to `true` to let sample accounts log in on a production server. |
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run db:reset` | Empties the embedded database and fills it with fresh dates. Refuses to run when `MONGODB_URI` is set. |
+| `npm run db:fill` | Adds sample data to the database in `MONGODB_URI`. Fills blanks if only sample members are in it, and does nothing if there is a real one. |
+| `npm run admin:create` | Asks for an email and password and creates an admin in `MONGODB_URI`. |
+| `npm run typecheck` | TypeScript |
+| `npm test` | Unit tests: hours, booking rules, production settings, sample data |
+| `npm run test:e2e` | API and browser tests, about 30 seconds. Starts its own database and server, so it can run next to `npm run dev`. Needs Google Chrome. |
+
+Sample dates are relative to the day they were made, so they go stale after a
+few weeks. The neighborhoods and states come from the old qa.btphub.com
+(`src/lib/seed-data/`). The people, bookings and reviews are made up.
 
 ### Demo accounts (password `Neighbor1!`)
 
@@ -39,20 +53,35 @@ fills an empty database. If the URI doesn't name a database, the app uses
   `/contact`, `/request-neighborhood`, …), customer app (`/home/customer/*`),
   provider app (`/home/provider/*`), admin (`/admin/*`), and the API under
   `src/app/api/*`.
-- `src/models/` — Mongoose schemas (User, Neighborhood, State, Customer,
-  Provider, Availability, Booking, InfoRequest).
-- `src/lib/` — db connection + auto-seed, JWT auth (HTTP-only cookies),
-  schedule expansion (the port of the original `vwProviderSchedules` SQL view),
-  data queries, formatting.
-- `src/middleware.ts` — route protection for `/home/*` and `/admin/*` with
-  role-based redirects.
+- `src/models/` — Mongoose schemas.
+- `src/lib/api.ts` — `route()` and `memberRoute()`, which every API route uses
+  for login, role, input checks (`schemas.ts`), attempt limits and errors.
+- `src/lib/client-api.ts` — `api()`, which every form uses to call them.
+- `src/lib/booking-rules.ts` — who can accept, decline or cancel, and when.
+- `src/lib/schedule.ts` — turns a sitter's rules into open hours (the port of the
+  original `vwProviderSchedules` SQL view).
+- `src/lib/time.ts` — today's date in Atlanta. Use it on the server instead of
+  `dayjs()`, which follows the server's clock.
+- `src/middleware.ts` — protects `/home/*` and `/admin/*`.
+
+### Sessions
+
+The access cookie lasts 30 minutes and the refresh cookie 14 days. When the first
+runs out, middleware sends page loads through `/api/auth/refresh` and back, and
+`api()` refreshes and tries again. Changing a password ends every other session.
+
+### Who can do what
+
+New members wait until an admin or an approved family in their neighborhood lets
+them in. Sitters never approve anyone. Until then they can fill in their profile
+and see neighborhood totals. Public pages never show an individual sitter.
 
 ## Mapping from the original
 
 | Original | Here |
 |---|---|
 | ASP.NET `BTPHub.Api` + SQL Server | Route handlers under `/api/*` + MongoDB |
-| JWT in `sessionStorage` + unused refresh flow | JWT access+refresh in HTTP-only cookies, checked in middleware |
+| JWT in `sessionStorage` + unused refresh flow | JWT access+refresh in HTTP-only cookies, renewed automatically |
 | `vwProviderSchedules` DB view (recurrence expansion) | `src/lib/schedule.ts` (`expandRules`) incl. exclusions and biweekly repeats |
 | ServiceRequest dual status (customer/provider) | Single booking status: `pending → accepted/denied`, `cancelled` |
 | Buckets: upcoming/past = both-confirmed ± today; pending; cancelled | Same semantics (`src/lib/data.ts`) |
@@ -75,8 +104,7 @@ implements them properly rather than porting the bugs:
 - The customer calendar route exists (`/home/customer/schedule` was linked but
   unrouted), the greeting shows the real neighborhood (was hardcoded
   "Dunmoor"), and sitter profiles show real ages/rates (was provider 1's).
-- Intentionally not ported: the "Request a Service" open-request tab and the
-  provider "Open Bookings" tab (both non-functional placeholders upstream),
-  and email sending (confirmation/reset links) — endpoints accept and no-op.
+- Not ported: the "Request a Service" open-request tab and the provider "Open
+  Bookings" tab, both non-functional placeholders upstream.
 
 Old URLs (`/see-neighborhoods`, `/create/...`) redirect to their new homes.

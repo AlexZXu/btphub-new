@@ -1,9 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { listStates } from "@/lib/data";
+import { listStates, requireAdmin } from "@/lib/data";
 import StateList from "./StateList";
 
 export default async function AdminStatePage() {
+  await requireAdmin();
   const states = await listStates();
   return (
     <StateList

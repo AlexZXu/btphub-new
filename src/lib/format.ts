@@ -46,6 +46,7 @@ export function shortenName(first: string, last: string): string {
   return `${first} ${last?.[0] ?? ""}.`;
 }
 
-export function computeAge(birthday: string): number {
-  return dayjs().diff(birthday, "year");
+/** "on Fri, Jan 1 from 6:00 PM to 10:00 PM" */
+export function describeBooking(b: { date: string; startTime: string; endTime: string }): string {
+  return `on ${dayjs(b.date).format("ddd, MMM D")} from ${formatTime(b.startTime)} to ${formatTime(b.endTime)}`;
 }

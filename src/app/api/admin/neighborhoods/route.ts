@@ -1,20 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
-import { dbConnect } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { ApiError, created, memberRoute } from "@/lib/api";
+import { neighborhoodSchema } from "@/lib/schemas";
 import { Neighborhood } from "@/models";
 
-export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (session?.role !== "admin") return NextResponse.json({ error: "Admins only." }, { status: 403 });
-
-  const { name, city, stateCode, zip } = await req.json().catch(() => ({}));
-  if (!name || !city || !stateCode || !zip) {
-    return NextResponse.json({ error: "Please fill in all required fields." }, { status: 400 });
+export const POST = memberRoute(["admin"], { body: neighborhoodSchema }, async ({ body }) => {
+  if (await Neighborhood.exists({ name: body.name, zip: body.zip })) {
+    throw new ApiError(409, "That neighborhood already exists.");
   }
-  await dbConnect();
-  if (await Neighborhood.exists({ name, zip })) {
-    return NextResponse.json({ error: "Already exists!" }, { status: 409 });
-  }
-  const doc = await Neighborhood.create({ name, city, stateCode: String(stateCode).toUpperCase(), zip });
-  return NextResponse.json({ id: String(doc._id) }, { status: 201 });
-}
+  return created((await Neighborhood.create(body))._id);
+});

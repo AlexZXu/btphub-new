@@ -1,9 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { listInfoRequests } from "@/lib/data";
+import { listInfoRequests, requireAdmin } from "@/lib/data";
 import RequestList from "./RequestList";
 
 export default async function AdminRequestsPage() {
+  await requireAdmin();
   const requests = await listInfoRequests("pending");
   return (
     <RequestList

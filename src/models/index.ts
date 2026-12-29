@@ -1,4 +1,5 @@
 import mongoose, { Schema, model, models, Types } from "mongoose";
+import { POST_TYPES, REPORT_TARGETS, type PostType } from "@/lib/constants";
 
 /* ---------- User ---------- */
 export interface IUser {
@@ -9,6 +10,10 @@ export interface IUser {
   lastName: string;
   role: "customer" | "provider" | "admin";
   emailConfirmed: boolean;
+  /** Goes up when the password changes, which ends every older session. */
+  tokenVersion: number;
+  /** Sample account. Blocked from logging in on a production server. */
+  demo: boolean;
 }
 
 const UserSchema = new Schema<IUser>({
@@ -18,6 +23,8 @@ const UserSchema = new Schema<IUser>({
   lastName: { type: String, required: true },
   role: { type: String, enum: ["customer", "provider", "admin"], required: true },
   emailConfirmed: { type: Boolean, default: false },
+  tokenVersion: { type: Number, default: 0 },
+  demo: { type: Boolean, default: false },
 });
 
 /* ---------- State ---------- */
@@ -66,7 +73,12 @@ export interface ICustomer {
   streetAddress: string;
   city: string;
   zip: string;
-  status: "pending" | "active";
+  status: "pending" | "active" | "declined";
+  decidedBy?: Types.ObjectId; // user who approved or declined them
+  decidedAt?: Date;
+  kidsAges: number[];
+  pets: string;
+  houseNotes: string; // only shown to a sitter with a confirmed booking
 }
 
 const CustomerSchema = new Schema<ICustomer>({
@@ -75,7 +87,12 @@ const CustomerSchema = new Schema<ICustomer>({
   streetAddress: { type: String, required: true },
   city: { type: String, required: true },
   zip: { type: String, required: true },
-  status: { type: String, enum: ["pending", "active"], default: "pending" },
+  status: { type: String, enum: ["pending", "active", "declined"], default: "pending", index: true },
+  decidedBy: { type: Schema.Types.ObjectId, ref: "User" },
+  decidedAt: Date,
+  kidsAges: { type: [Number], default: [] },
+  pets: { type: String, default: "" },
+  houseNotes: { type: String, default: "" },
 });
 
 /* ---------- Provider ---------- */
@@ -97,8 +114,15 @@ export interface IProvider {
   bio: string;
   phone: string;
   startDate: string; // YYYY-MM-DD
-  status: "pending" | "active";
+  status: "pending" | "active" | "declined";
+  decidedBy?: Types.ObjectId; // user who approved or declined them
+  decidedAt?: Date;
   rates: IRate[];
+  headline: string;
+  skills: string[];
+  certifications: string[]; // as entered by the sitter, not checked by anyone
+  schoolYear: string;
+  minKidAge: number;
 }
 
 const ProviderSchema = new Schema<IProvider>({
@@ -111,8 +135,15 @@ const ProviderSchema = new Schema<IProvider>({
   bio: { type: String, default: "" },
   phone: { type: String, default: "" },
   startDate: { type: String, required: true },
-  status: { type: String, enum: ["pending", "active"], default: "pending" },
+  status: { type: String, enum: ["pending", "active", "declined"], default: "pending", index: true },
+  decidedBy: { type: Schema.Types.ObjectId, ref: "User" },
+  decidedAt: Date,
   rates: [{ serviceType: String, rate: Number }],
+  headline: { type: String, default: "" },
+  skills: { type: [String], default: [] },
+  certifications: { type: [String], default: [] },
+  schoolYear: { type: String, default: "" },
+  minKidAge: { type: Number, default: 0 },
 });
 
 /* ---------- Availability (provider schedule) ---------- */
@@ -152,6 +183,9 @@ export interface IBooking {
   endTime: string;
   status: "pending" | "accepted" | "denied" | "cancelled";
   serviceCategory: string; // e.g. "1 Kid"
+  note: string;
+  rate?: number; // hourly rate when the request was sent
+  history: { status: string; by: string; at: Date }[];
 }
 
 const BookingSchema = new Schema<IBooking>(
@@ -164,6 +198,9 @@ const BookingSchema = new Schema<IBooking>(
     endTime: { type: String, required: true },
     status: { type: String, enum: ["pending", "accepted", "denied", "cancelled"], default: "pending" },
     serviceCategory: { type: String, default: "1 Kid" },
+    note: { type: String, default: "" },
+    rate: Number,
+    history: [{ _id: false, status: String, by: String, at: Date }],
   },
   { timestamps: true },
 );
@@ -212,6 +249,139 @@ const ContactMessageSchema = new Schema<IContactMessage>(
   { timestamps: true },
 );
 
+/* ---------- Review ---------- */
+export interface IReview {
+  _id: Types.ObjectId;
+  booking: Types.ObjectId;
+  customer: Types.ObjectId;
+  provider: Types.ObjectId;
+  rating: number;
+  text: string;
+  createdAt: Date;
+}
+
+const ReviewSchema = new Schema<IReview>(
+  {
+    booking: { type: Schema.Types.ObjectId, ref: "Booking", required: true, unique: true },
+    customer: { type: Schema.Types.ObjectId, ref: "Customer", required: true },
+    provider: { type: Schema.Types.ObjectId, ref: "Provider", required: true, index: true },
+    rating: { type: Number, min: 1, max: 5, required: true },
+    text: { type: String, default: "" },
+  },
+  { timestamps: true },
+);
+
+/* ---------- Message (between the two sides of a booking) ---------- */
+export interface IMessage {
+  _id: Types.ObjectId;
+  booking: Types.ObjectId;
+  sender: Types.ObjectId;
+  text: string;
+  readAt?: Date;
+  createdAt: Date;
+}
+
+const MessageSchema = new Schema<IMessage>(
+  {
+    booking: { type: Schema.Types.ObjectId, ref: "Booking", required: true, index: true },
+    sender: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    text: { type: String, required: true },
+    readAt: Date,
+  },
+  { timestamps: true },
+);
+
+/* ---------- Post (neighborhood feed) ---------- */
+export interface IPost {
+  _id: Types.ObjectId;
+  neighborhood: Types.ObjectId;
+  author: Types.ObjectId;
+  type: PostType;
+  text: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  replies: { _id: Types.ObjectId; author: Types.ObjectId; text: string; createdAt: Date }[];
+  createdAt: Date;
+}
+
+const PostSchema = new Schema<IPost>(
+  {
+    neighborhood: { type: Schema.Types.ObjectId, ref: "Neighborhood", required: true, index: true },
+    author: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    type: { type: String, enum: POST_TYPES, required: true },
+    text: { type: String, required: true },
+    date: String,
+    startTime: String,
+    endTime: String,
+    replies: [
+      {
+        author: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        text: { type: String, required: true },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+  },
+  { timestamps: true },
+);
+
+/* ---------- Notification ---------- */
+export interface INotification {
+  _id: Types.ObjectId;
+  user: Types.ObjectId;
+  type: string;
+  text: string;
+  href: string;
+  readAt?: Date;
+  createdAt: Date;
+}
+
+const NotificationSchema = new Schema<INotification>(
+  {
+    user: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    type: { type: String, required: true },
+    text: { type: String, required: true },
+    href: { type: String, required: true },
+    readAt: Date,
+  },
+  { timestamps: true },
+);
+
+/* ---------- Report ---------- */
+export interface IReport {
+  _id: Types.ObjectId;
+  reporter: Types.ObjectId;
+  target: (typeof REPORT_TARGETS)[number];
+  targetId: Types.ObjectId;
+  reason: string;
+  status: "open" | "closed";
+  createdAt: Date;
+}
+
+const ReportSchema = new Schema<IReport>(
+  {
+    reporter: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    target: { type: String, enum: REPORT_TARGETS, required: true },
+    targetId: { type: Schema.Types.ObjectId, required: true },
+    reason: { type: String, required: true },
+    status: { type: String, enum: ["open", "closed"], default: "open" },
+  },
+  { timestamps: true },
+);
+
+/* ---------- Rate limit counter ---------- */
+export interface IRateLimit {
+  _id: string;
+  count: number;
+  expiresAt: Date;
+}
+
+const RateLimitSchema = new Schema<IRateLimit>({
+  _id: String,
+  count: { type: Number, default: 0 },
+  expiresAt: { type: Date, index: { expireAfterSeconds: 0 } },
+});
+
 const m = models as Record<string, mongoose.Model<unknown>>;
 export const User = (m.User as mongoose.Model<IUser>) ?? model<IUser>("User", UserSchema);
 export const State = (m.State as mongoose.Model<IState>) ?? model<IState>("State", StateSchema);
@@ -229,3 +399,9 @@ export const InfoRequest =
 export const ContactMessage =
   (m.ContactMessage as mongoose.Model<IContactMessage>) ??
   model<IContactMessage>("ContactMessage", ContactMessageSchema);
+export const Review = (m.Review as mongoose.Model<IReview>) ?? model<IReview>("Review", ReviewSchema);
+export const Message = (m.Message as mongoose.Model<IMessage>) ?? model<IMessage>("Message", MessageSchema);
+export const Post = (m.Post as mongoose.Model<IPost>) ?? model<IPost>("Post", PostSchema);
+export const Notification = (m.Notification as mongoose.Model<INotification>) ?? model<INotification>("Notification", NotificationSchema);
+export const Report = (m.Report as mongoose.Model<IReport>) ?? model<IReport>("Report", ReportSchema);
+export const RateLimit = (m.RateLimit as unknown as mongoose.Model<IRateLimit>) ?? model<IRateLimit>("RateLimit", RateLimitSchema);

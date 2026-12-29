@@ -1,7 +1,10 @@
 import dayjs from "dayjs";
+import Link from "next/link";
 import BookingTable from "@/components/BookingTable";
 import CalendarMonth, { CalEvent } from "@/components/CalendarMonth";
+import type { JoinRequest } from "@/lib/approvals";
 import type { BookingRow } from "@/lib/data";
+import { today } from "@/lib/time";
 
 /** Shared customer/provider home dashboard (greeting, tables, mini calendar). */
 export default function DashboardHome({
@@ -12,6 +15,7 @@ export default function DashboardHome({
   past,
   pending,
   events,
+  joinRequests,
 }: {
   firstName: string;
   neighborhoodName: string;
@@ -20,6 +24,8 @@ export default function DashboardHome({
   past: BookingRow[];
   pending: BookingRow[];
   events: CalEvent[];
+  /** Families only. Sitters don't decide who joins. */
+  joinRequests?: JoinRequest[];
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, height: "100%", minHeight: 0 }}>
@@ -28,7 +34,7 @@ export default function DashboardHome({
           Hi {firstName}, welcome to {neighborhoodName}
         </h1>
         <div style={{ fontSize: 14, fontWeight: 500, color: "#8a8a8a", whiteSpace: "nowrap" }}>
-          {dayjs().format("dddd, MMM. D, YYYY")}
+          {dayjs(today()).format("dddd, MMM. D, YYYY")}
         </div>
       </div>
 
@@ -51,8 +57,18 @@ export default function DashboardHome({
             <div className="dash-card-title">Awaiting Response</div>
             <div className="dash-card-sub">Bookings pending approval</div>
             <BookingTable rows={pending.slice(0, 3)} who={who} size="small" />
-            <div className="dash-card-sub">Neighborhood join requests</div>
-            <div className="empty-state">No pending join requests</div>
+            {joinRequests ? (
+              <>
+                <div className="dash-card-sub">People asking to join</div>
+                {joinRequests.length ? (
+                  <Link className="link-green" href="/home/customer/neighbors">
+                    {joinRequests.length === 1 ? `${joinRequests[0].name} is waiting` : `${joinRequests.length} people are waiting`} for an answer
+                  </Link>
+                ) : (
+                  <div className="empty-state">Nobody is waiting</div>
+                )}
+              </>
+            ) : null}
           </div>
         </div>
       </div>

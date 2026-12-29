@@ -1,43 +1,48 @@
-import { NextRequest, NextResponse } from "next/server";
-import { dbConnect } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { ApiError, memberRoute } from "@/lib/api";
+import { applyAction } from "@/lib/booking-rules";
+import { findOwnBooking } from "@/lib/bookings";
+import { describeBooking } from "@/lib/format";
+import { notify } from "@/lib/notify";
+import { bookingActionSchema } from "@/lib/schemas";
+import { localNow } from "@/lib/time";
 import { Booking } from "@/models";
 
-const ACTIONS: Record<string, "accepted" | "denied" | "cancelled"> = {
-  accept: "accepted",
-  deny: "denied",
-  cancel: "cancelled",
-};
+const VERB = { accepted: "accepted", denied: "can't do", cancelled: "cancelled" } as Record<string, string>;
 
-/** Provider accepts/denies; either side cancels — with ownership checks the
- *  original lacked. */
-export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const PATCH = memberRoute(
+  ["customer", "provider"],
+  { body: bookingActionSchema },
+  async ({ session, params, body: { action } }) => {
+    const { booking, who, otherUser } = await findOwnBooking(session, params.id);
+    const result = applyAction(booking, action, who, localNow());
+    if ("error" in result) throw new ApiError(result.code, result.error);
 
-  const { id } = await ctx.params;
-  const { action } = await req.json().catch(() => ({}));
-  const status = ACTIONS[action];
-  if (!status) return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+    if (action === "accept") {
+      const clash = await Booking.exists({
+        _id: { $ne: booking._id },
+        provider: booking.provider,
+        date: booking.date,
+        status: "accepted",
+        startTime: { $lt: booking.endTime },
+        endTime: { $gt: booking.startTime },
+      });
+      if (clash) throw new ApiError(409, "You already have a confirmed booking at that time.");
+    }
 
-  await dbConnect();
-  const booking = await Booking.findById(id);
-  if (!booking) return NextResponse.json({ error: `Booking ${id} not found` }, { status: 404 });
+    // Matching on the old status keeps two people from answering at once.
+    const updated = await Booking.updateOne(
+      { _id: booking._id, status: booking.status },
+      { $set: { status: result.status }, $push: { history: { status: result.status, by: who, at: new Date() } } },
+    );
+    if (!updated.modifiedCount) throw new ApiError(409, "This booking just changed. Refresh to see the latest.");
 
-  const isProviderOwner = session.providerId && String(booking.provider) === session.providerId;
-  const isCustomerOwner = session.customerId && String(booking.customer) === session.customerId;
-
-  if ((action === "accept" || action === "deny") && !isProviderOwner) {
-    return NextResponse.json({ error: "Only the sitter can accept or deny." }, { status: 403 });
-  }
-  if (action === "cancel" && !isProviderOwner && !isCustomerOwner) {
-    return NextResponse.json({ error: "Not your booking." }, { status: 403 });
-  }
-  if ((action === "accept" || action === "deny") && booking.status !== "pending") {
-    return NextResponse.json({ error: "Booking is no longer pending." }, { status: 409 });
-  }
-
-  booking.status = status;
-  await booking.save();
-  return NextResponse.json({ ok: true, status });
-}
+    const tab = { accepted: "upcoming", denied: "declined", cancelled: "cancelled" }[result.status as string];
+    await notify(otherUser, {
+      type: "booking",
+      subject: result.status === "accepted" ? "Your booking is confirmed" : "A change to your booking",
+      text: `${session.firstName} ${VERB[result.status]} the booking ${describeBooking(booking)}.`,
+      href: `/home/${who === "provider" ? "customer" : "provider"}/bookings?tab=${tab}`,
+    });
+    return { ok: true, status: result.status };
+  },
+);

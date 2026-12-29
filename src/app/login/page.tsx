@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import AuthCard from "@/components/AuthCard";
+import { api } from "@/lib/client-api";
+import type { Role } from "@/lib/auth";
+import { homeFor, safeNext } from "@/lib/paths";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
 
 function LoginForm() {
@@ -21,20 +24,13 @@ function LoginForm() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+
+    const res = await api<{ role: Role }>("POST", "/api/auth/login", { email, password });
     if (res.ok) {
-      const { role } = await res.json();
-      const from = params.get("from");
-      router.push(from ?? (role === "provider" ? "/home/provider" : role === "admin" ? "/admin" : "/home/customer"));
+      router.push(safeNext(params.get("from"), homeFor(res.data.role)));
       router.refresh();
     } else {
-      const body = await res.json().catch(() => null);
-      setError(body?.error ?? "That email and password combination didn't work. Please try again.");
+      setError(res.error);
       setBusy(false);
       emailRef.current?.focus();
     }
@@ -42,6 +38,7 @@ function LoginForm() {
 
   return (
     <AuthCard title="Welcome Back" subtitle="Log in to your BTPHub account.">
+      {params.get("reset") ? <div className="form-ok" role="status">Your password is changed. Log in with the new one.</div> : null}
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
         <div className="field">
           <label htmlFor="email">Email</label>

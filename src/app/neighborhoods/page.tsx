@@ -8,6 +8,8 @@ import NeighborhoodSearch from "@/components/landing/NeighborhoodSearch";
 import { CARE_NEEDS } from "@/lib/constants";
 import { getNeighborhoodSummaries } from "@/lib/data";
 
+const MAX_CARDS = 12;
+
 type Params = { q?: string | string[]; zip?: string | string[]; service?: string | string[] };
 const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
 
@@ -17,6 +19,31 @@ function hrefFor(q: string, service?: string) {
   if (service) params.set("service", service);
   const qs = params.toString();
   return qs ? `/neighborhoods?${qs}` : "/neighborhoods";
+}
+
+/** Neighborhood names by city, for the ones that don't get a card. */
+function CityList({ rows }: { rows: { id: string; name: string; city: string; href: string; note: string }[] }) {
+  const cities = [...new Set(rows.map((r) => r.city))].sort();
+  return (
+    <div className="nbh-cities">
+      {cities.map((city) => (
+        <section key={city}>
+          <h3>{city}</h3>
+          <ul>
+            {rows
+              .filter((r) => r.city === city)
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((r) => (
+                <li key={r.id}>
+                  <Link href={r.href}>{r.name}</Link>
+                  <span>{r.note}</span>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 export default async function NeighborhoodsPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -35,7 +62,8 @@ export default async function NeighborhoodsPage({ searchParams }: { searchParams
   const matches = bySitters.filter((n) => inArea.includes(n) && count(n) > 0);
   // Searching for a place shows it even when nobody is there yet.
   const unstaffed = inArea.filter((n) => count(n) === 0);
-  const cities = [...new Set(unstaffed.map((n) => n.city))].sort();
+  const cards = matches.slice(0, MAX_CARDS);
+  const rest = matches.slice(MAX_CARDS);
   const notCovered = q !== "" && inArea.length === 0;
   const noneFit = !notCovered && matches.length === 0;
   const elsewhere = bySitters.filter((n) => !inArea.includes(n) && count(n) > 0).slice(0, 3);
@@ -56,7 +84,8 @@ export default async function NeighborhoodsPage({ searchParams }: { searchParams
       <main>
         <section className="nbh-banner">
           <div className="land-wrap">
-            <h1 className="font-display">Find your neighborhood</h1>
+            <h1 className="font-display">Find a sitter</h1>
+            <p className="nbh-banner-sub">Search your neighborhood to compare rates and open days, then join to book.</p>
             <NeighborhoodSearch key={q} defaultValue={q} service={need?.key} />
             <div className="nbh-filters" role="group" aria-label="Type of care">
               <Link href={hrefFor(q)} aria-current={need ? undefined : "true"}>
@@ -95,12 +124,26 @@ export default async function NeighborhoodsPage({ searchParams }: { searchParams
               </div>
             ) : null}
 
-            {matches.length > 0 ? (
+            {cards.length > 0 ? (
               <div className="nbh-grid">
-                {matches.map((n) => (
+                {cards.map((n) => (
                   <NeighborhoodCard key={n.id} nbh={n} need={need} />
                 ))}
               </div>
+            ) : null}
+            {rest.length > 0 ? (
+              <>
+                <h2 className="land-h2 land-h2--sm nbh-more-h">
+                  {rest.length} more{need ? ` with sitters for ${need.phrase}` : ""}
+                </h2>
+                <CityList
+                  rows={rest.map((n) => ({
+                    ...n,
+                    href: hrefFor(n.name, need?.key),
+                    note: `${count(n)} ${count(n) === 1 ? "sitter" : "sitters"}`,
+                  }))}
+                />
+              </>
             ) : null}
             {q && !need && unstaffed.length > 0 ? (
               <div className="nbh-grid">
@@ -128,23 +171,7 @@ export default async function NeighborhoodsPage({ searchParams }: { searchParams
                 <h2 className="land-h2 land-h2--sm nbh-more-h">
                   {need ? `No sitters for ${need.phrase} yet` : "Waiting for their first sitter"}
                 </h2>
-                <div className="nbh-cities">
-                  {cities.map((city) => (
-                    <section key={city}>
-                      <h3>{city}</h3>
-                      <ul>
-                        {unstaffed
-                          .filter((n) => n.city === city)
-                          .map((n) => (
-                            <li key={n.id}>
-                              <Link href={hrefFor(n.name)}>{n.name}</Link>
-                              <span>{n.zip}</span>
-                            </li>
-                          ))}
-                      </ul>
-                    </section>
-                  ))}
-                </div>
+                <CityList rows={unstaffed.map((n) => ({ ...n, href: hrefFor(n.name), note: n.zip }))} />
               </>
             ) : null}
 

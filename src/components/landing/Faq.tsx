@@ -6,28 +6,16 @@ export default function Faq({ rateMin, rateMax }: { rateMin: number | null; rate
       q: "How much does a sitter cost?",
       a:
         rateMin !== null && rateMax !== null
-          ? `Each sitter sets their own hourly rates. Right now they run from $${rateMin} to $${rateMax} an hour for one kid, and a little more for two.`
-          : "Each sitter sets their own hourly rates, and you can see them before you send a request.",
+          ? `Sitters set their own rates. Right now they charge $${rateMin} to $${rateMax} an hour for one kid, and a little more for two.`
+          : "Sitters set their own hourly rates. You can see each sitter's rate before you send a request.",
     },
-    { q: "How old are the sitters?", a: "Sitters have to be at least 13 to sign up. Each profile shows the sitter's age." },
-    {
-      q: "How do I pay?",
-      a: "You pay your sitter directly, however the two of you like. BTPHub doesn't take or hold any money for a sit.",
-    },
-    {
-      q: "Can I cancel a booking?",
-      a: "Yes. Open Bookings and choose Cancel. Sitters can cancel too, so it helps to have a backup for a big night.",
-    },
-    {
-      q: "Can I look at sitters before I sign up?",
-      a: "You can see how many sitters a neighborhood has, their price range and which days are open. Individual profiles are for members.",
-    },
+    { q: "How do I pay?", a: "Pay your sitter directly, in whatever way works for you both. BTPHub doesn't handle payments." },
+    { q: "Can I cancel a booking?", a: "Yes. Open Bookings and choose Cancel any time before it starts. Sitters can cancel too." },
     {
       q: "What if my neighborhood isn't listed?",
       a: (
         <>
-          <Link href="/request-neighborhood">Send us a request</Link> with the name and ZIP code and we&apos;ll look at
-          adding it.
+          <Link href="/request-neighborhood">Send us its name and ZIP code</Link> and we&apos;ll look at adding it.
         </>
       ),
     },
@@ -37,7 +25,7 @@ export default function Faq({ rateMin, rateMax }: { rateMin: number | null; rate
     <section id="faq" className="land-section land-section--warm">
       <div className="land-wrap faq">
         <div>
-          <h2 className="land-h2">Questions people ask</h2>
+          <h2 className="land-h2">Common questions</h2>
           <p className="land-sub">
             Something else? <Link href="/contact">Write to us</Link>.
           </p>

@@ -18,12 +18,8 @@ export default function SampleProfile() {
         <div className="sample-text">
           <h2 className="land-h2">What you see once you join</h2>
           <p className="land-sub">
-            Each sitter has a profile with their age, experience, rates and weekly hours, plus a few lines in their own
-            words. Pick an open time and send a request.
-          </p>
-          <p className="land-sub">
-            Profiles are for members only. Since our sitters are teenagers, you won&apos;t find their names or schedules
-            anywhere on the public site.
+            Read each sitter&apos;s profile to see their age, experience, rates and weekly hours. When you find someone
+            you like, pick an open time and send a request.
           </p>
         </div>
         <figure className="sample-card">

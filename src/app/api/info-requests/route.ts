@@ -1,20 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { dbConnect } from "@/lib/db";
+import { created, route } from "@/lib/api";
+import { infoRequestSchema } from "@/lib/schemas";
 import { InfoRequest } from "@/models";
 
-export async function POST(req: NextRequest) {
-  const { email, neighborhoodName, city, zip, state, comments } = await req.json().catch(() => ({}));
-  if (!email || !neighborhoodName || !city || !zip || !state) {
-    return NextResponse.json({ error: "Please fill in all required fields." }, { status: 400 });
-  }
-  await dbConnect();
-  const doc = await InfoRequest.create({
-    email,
-    neighborhoodName,
-    city,
-    zip,
-    stateCode: String(state).toUpperCase().slice(0, 2),
-    comments: comments ?? "",
-  });
-  return NextResponse.json({ id: String(doc._id) }, { status: 201 });
-}
+export const POST = route(
+  { body: infoRequestSchema, limit: { name: "info-request", max: 5, minutes: 60 } },
+  async ({ body: { state, ...rest } }) => created((await InfoRequest.create({ ...rest, stateCode: state }))._id),
+);

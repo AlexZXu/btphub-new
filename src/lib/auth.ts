@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { jwtSecret } from "@/lib/secret";
 
 const ACCESS_COOKIE = "btphub_access";
 const REFRESH_COOKIE = "btphub_refresh";
@@ -20,38 +21,38 @@ export interface SessionUser {
   neighborhoodId?: string;
 }
 
-function secret(): Uint8Array {
-  return new TextEncoder().encode(process.env.JWT_SECRET ?? "dev-secret-change-me");
+/** What a token is for. Each kind is only accepted where it belongs. */
+type TokenKind = "access" | "refresh" | "confirm-email" | "reset-password";
+
+export interface UserToken {
+  userId: string;
+  version: number; // the user's tokenVersion when it was signed
 }
 
-export async function signAccessToken(user: SessionUser): Promise<string> {
-  return new SignJWT({ ...user, kind: "access" })
+async function sign(kind: TokenKind, payload: object, ttl: string): Promise<string> {
+  return new SignJWT({ ...payload, kind })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(ACCESS_TTL)
-    .sign(secret());
+    .setExpirationTime(ttl)
+    .sign(jwtSecret());
 }
 
-export async function signRefreshToken(userId: string): Promise<string> {
-  return new SignJWT({ userId, kind: "refresh" })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(REFRESH_TTL)
-    .sign(secret());
-}
-
-export async function verifyToken<T = SessionUser & { kind: string }>(
-  token: string,
-): Promise<T | null> {
+async function verify<T>(kind: TokenKind, token: string | undefined): Promise<T | null> {
+  if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret());
-    return payload as T;
+    const { payload } = await jwtVerify(token, jwtSecret(), { algorithms: ["HS256"] });
+    return payload.kind === kind ? (payload as T) : null;
   } catch {
     return null;
   }
 }
 
-export async function setAuthCookies(user: SessionUser): Promise<void> {
+export const signConfirmToken = (t: UserToken) => sign("confirm-email", t, "7d");
+export const signResetToken = (t: UserToken) => sign("reset-password", t, "1h");
+export const readConfirmToken = (token: string) => verify<UserToken>("confirm-email", token);
+export const readResetToken = (token: string) => verify<UserToken>("reset-password", token);
+
+export async function setAuthCookies(user: SessionUser, version: number): Promise<void> {
   const store = await cookies();
   const opts = {
     httpOnly: true,
@@ -59,8 +60,8 @@ export async function setAuthCookies(user: SessionUser): Promise<void> {
     secure: process.env.NODE_ENV === "production",
     path: "/",
   };
-  store.set(ACCESS_COOKIE, await signAccessToken(user), opts);
-  store.set(REFRESH_COOKIE, await signRefreshToken(user.userId), {
+  store.set(ACCESS_COOKIE, await sign("access", user, ACCESS_TTL), opts);
+  store.set(REFRESH_COOKIE, await sign("refresh", { userId: user.userId, version }, REFRESH_TTL), {
     ...opts,
     maxAge: REFRESH_MAX_AGE,
   });
@@ -72,14 +73,11 @@ export async function clearAuthCookies(): Promise<void> {
   store.delete(REFRESH_COOKIE);
 }
 
-/** Session from the access cookie, refreshed transparently by middleware. */
+/** The logged-in member, or null once the 30-minute access token is up. `/api/auth/refresh` renews it. */
 export async function getSession(): Promise<SessionUser | null> {
-  const store = await cookies();
-  const token = store.get(ACCESS_COOKIE)?.value;
-  if (!token) return null;
-  const payload = await verifyToken<SessionUser & { kind: string }>(token);
-  if (!payload || payload.kind !== "access") return null;
-  return payload;
+  return verify<SessionUser>("access", (await cookies()).get(ACCESS_COOKIE)?.value);
 }
 
-export const cookieNames = { ACCESS_COOKIE, REFRESH_COOKIE };
+export async function getRefreshToken(): Promise<UserToken | null> {
+  return verify<UserToken>("refresh", (await cookies()).get(REFRESH_COOKIE)?.value);
+}

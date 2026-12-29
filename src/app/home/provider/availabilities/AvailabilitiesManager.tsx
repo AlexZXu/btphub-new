@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import TimeRangeFields, { EMPTY_TIME, TimeParts, partsToTime24 } from "@/components/TimeRangeFields";
 import type { AvailabilityRow } from "@/lib/data";
+import { api } from "@/lib/client-api";
 import { PencilIcon } from "@/components/icons";
 import { WEEKDAYS, formatDate, formatTime, fromTime24 } from "@/lib/format";
 
@@ -77,21 +78,10 @@ export default function AvailabilitiesManager({
     setBusy(true);
     const res =
       editing === "new"
-        ? await fetch("/api/availabilities", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          })
-        : await fetch(`/api/availabilities/${(editing as AvailabilityRow).id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
+        ? await api("POST", "/api/availabilities", payload)
+        : await api("PUT", `/api/availabilities/${(editing as AvailabilityRow).id}`, payload);
     setBusy(false);
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      return setError(body?.error ?? "Something went wrong.");
-    }
+    if (!res.ok) return setError(res.error);
     setEditing(null);
     router.refresh();
   }
@@ -99,8 +89,9 @@ export default function AvailabilitiesManager({
   async function remove() {
     if (editing === "new" || !editing) return;
     setBusy(true);
-    await fetch(`/api/availabilities/${editing.id}`, { method: "DELETE" });
+    const res = await api("DELETE", `/api/availabilities/${editing.id}`);
     setBusy(false);
+    if (!res.ok) return setError(res.error);
     setEditing(null);
     router.refresh();
   }

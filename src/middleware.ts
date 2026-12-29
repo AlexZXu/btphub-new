@@ -1,37 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose";
-
-const PROTECTED_PREFIXES = ["/home", "/admin"];
-
-function secret(): Uint8Array {
-  return new TextEncoder().encode(process.env.JWT_SECRET ?? "dev-secret-change-me");
-}
+import { jwtVerify } from "jose/jwt/verify";
+import type { Role } from "@/lib/auth";
+import { canOpen, homeFor } from "@/lib/paths";
+import { jwtSecret } from "@/lib/secret";
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  if (!PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))) {
-    return NextResponse.next();
-  }
-
+  const { pathname, search } = req.nextUrl;
   const token = req.cookies.get("btphub_access")?.value;
+
   if (token) {
     try {
-      const { payload } = await jwtVerify(token, secret());
-      const role = payload.role as string;
-      // Keep each role inside its own area.
-      if (pathname.startsWith("/home/customer") && role !== "customer") {
-        return NextResponse.redirect(new URL(`/home/${role === "provider" ? "provider" : "customer"}`, req.url));
+      const { payload } = await jwtVerify(token, jwtSecret(), { algorithms: ["HS256"] });
+      if (payload.kind === "access") {
+        const role = payload.role as Role;
+        return canOpen(role, pathname)
+          ? NextResponse.next()
+          : NextResponse.redirect(new URL(homeFor(role), req.url));
       }
-      if (pathname.startsWith("/home/provider") && role !== "provider") {
-        return NextResponse.redirect(new URL(role === "customer" ? "/home/customer" : "/", req.url));
-      }
-      return NextResponse.next();
     } catch {
-      // fall through to login redirect
+      // Expired or not ours. Try the refresh token below.
     }
   }
+
+  // The refresh route needs the database, which middleware can't reach.
+  if (req.cookies.has("btphub_refresh")) {
+    const refresh = new URL("/api/auth/refresh", req.url);
+    refresh.searchParams.set("next", pathname + search);
+    return NextResponse.redirect(refresh);
+  }
   const login = new URL("/login", req.url);
-  login.searchParams.set("from", pathname);
+  login.searchParams.set("from", pathname + search);
   return NextResponse.redirect(login);
 }
 

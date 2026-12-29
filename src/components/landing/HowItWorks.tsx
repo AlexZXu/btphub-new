@@ -4,14 +4,14 @@ import { useState } from "react";
 
 const STEPS = {
   families: [
-    { title: "Join your neighborhood", text: "Sign up with your address and pick the neighborhood you live in." },
-    { title: "Pick a sitter and a time", text: "Compare rates and open hours, then send a request for the time you need." },
-    { title: "Wait for a yes", text: "When the sitter accepts, the booking goes on both of your calendars." },
+    { title: "Join your neighborhood", text: "Sign up with your address. A local family or our team will approve your account." },
+    { title: "Request a sitter", text: "Compare profiles, rates and open hours. Choose a sitter and send the time you need." },
+    { title: "Get your answer", text: "Once the sitter accepts, you're booked. It shows up on both your calendars." },
   ],
   sitters: [
-    { title: "Join your neighborhood", text: "You need to be 13 or older. Pick the neighborhood you live in." },
-    { title: "Set your hours and rates", text: "Add the days you're free each week and what you charge for kids and pets." },
-    { title: "Answer requests", text: "Families ask for a time. You accept the ones that work and pass on the rest." },
+    { title: "Join your neighborhood", text: "Sign up with your address. A local family or our team will approve your account." },
+    { title: "Set your hours and rates", text: "Add the times you're free each week and what you charge for kids and pets." },
+    { title: "Choose your jobs", text: "Families send you requests. Accept the ones that work for you and decline the rest." },
   ],
 } as const;
 

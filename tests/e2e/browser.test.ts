@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
-import { Booking, Customer, Neighborhood, Review, User } from "@/models";
-import { connect, day, newAdmin, newFamily, newNeighborhood, newSitter, PASSWORD, randomIp, unique } from "./helpers";
+import { Booking, Customer, Neighborhood, Notification, Review, User } from "@/models";
+import { connect, day, newAdmin, newBooking, newFamily, newNeighborhood, newSitter, PASSWORD, randomIp, unique } from "./helpers";
 
 const baseUrl = inject("baseUrl");
 let browser: Browser;
@@ -79,7 +79,8 @@ test.concurrent("family: signs up, gets approved, books, the sitter says yes, an
   // The sitter accepts
   const sitterPage = await visitor();
   await logIn(sitterPage, sitter.user.email);
-  await sitterPage.getByRole("link", { name: "Awaiting Response" }).click();
+  await sitterPage.getByRole("button", { name: "Notifications, 1 new" }).click();
+  await sitterPage.locator("#notifications a").click();
   await sitterPage.getByRole("button", { name: "Accept/Deny" }).click();
   await sitterPage.getByText("Two kids' books by the bed").waitFor();
   await sitterPage.getByRole("button", { name: "Accept", exact: true }).click();
@@ -116,6 +117,7 @@ test.concurrent("sitter: edits a profile, takes an afternoon off, and sees why a
   await logIn(page, sitter.user.email, "?from=//evil.example");
   expect(new URL(page.url()).host).toBe(new URL(baseUrl).host);
 
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("link", { name: "Profile", exact: true }).click();
   await page.getByRole("button", { name: "Edit Profile" }).click();
   await page.fill("#headline", "Free most Sundays");
@@ -125,7 +127,7 @@ test.concurrent("sitter: edits a profile, takes an afternoon off, and sees why a
   await page.getByText("Free most Sundays").waitFor();
 
   await page.goto("/home/provider/availabilities?tab=exclusion", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Add New Exclusion" }).click();
+  await page.getByRole("button", { name: "Add time off" }).click();
   await page.locator('.modal input[type="date"]').fill(day(30));
   const add = page.locator(".modal").getByRole("button", { name: "Add", exact: true });
   await add.click();
@@ -160,6 +162,39 @@ test.concurrent("admin: approves a newcomer and adds a neighborhood", async () =
   await page.getByRole("button", { name: "Create Neighborhood" }).click();
   await page.getByText(name).first().waitFor();
   expect(await Neighborhood.exists({ name })).not.toBeNull();
+});
+
+test.concurrent("phone: every member page fits the screen, and reading notifications clears the count", async () => {
+  const neighborhood = await newNeighborhood();
+  const [family, sitter] = await Promise.all([newFamily({ neighborhood: neighborhood._id }), newSitter({ neighborhood: neighborhood._id })]);
+  await newBooking(family, sitter);
+  await Notification.create({ user: sitter.user._id, type: "booking", text: "Fern asked you to sit.", href: "/home/provider/pending" });
+
+  await Promise.all(
+    ([
+      [family, "customer", ["", "/find", "/bookings?tab=requested", "/schedule", "/neighbors", "/profile"]],
+      [sitter, "provider", ["", "/bookings?tab=requests", "/availabilities", "/schedule", "/profile"]],
+    ] as const).map(async ([member, role, paths]) => {
+      const page = await visitor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await logIn(page, member.user.email);
+      for (const path of paths) {
+        await page.goto(`/home/${role}${path}`);
+        await page.locator("h1").waitFor();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), role + path).toBe(390);
+      }
+      if (role === "customer") return;
+
+      // The link in an older notification still leads to the requests.
+      await page.getByRole("link", { name: "Bookings 1 waiting for you" }).waitFor();
+      await page.getByRole("button", { name: "Notifications, 1 new" }).click();
+      await page.getByRole("link", { name: "Fern asked you to sit." }).click();
+      await page.waitForURL("**/home/provider/bookings?tab=requests");
+      await page.getByRole("button", { name: "Accept/Deny" }).waitFor();
+      await page.getByRole("button", { name: "Notifications", exact: true }).waitFor();
+      expect(await Notification.countDocuments({ user: sitter.user._id, readAt: null })).toBe(0);
+    }),
+  );
 });
 
 test.concurrent("the contact form doesn't say thanks when it fails", async () => {

@@ -23,6 +23,7 @@ export default function Tabs({
     <Link
       key={t.key}
       href={`${basePath}?${param}=${t.key}`}
+      aria-current={t.key === selected ? "page" : undefined}
       className={`tab${t.key === selected ? " tab--selected" : ""}`}
     >
       {t.label}

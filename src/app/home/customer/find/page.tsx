@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AwaitingApproval from "@/components/AwaitingApproval";
+import PortalPage from "@/components/PortalPage";
 import { getOpenHours, getProviderRoster, getViewer } from "@/lib/data";
 import { today } from "@/lib/time";
 import FindBabysitter from "./FindBabysitter";
@@ -27,12 +28,14 @@ export default async function CustomerFindPage({
   const slotsByProvider = await getOpenHours(roster.map((p) => p.id), today(), today(60));
 
   return (
-    <FindBabysitter
-      // A new search in the URL starts the form over.
-      key={JSON.stringify(query)}
-      roster={roster}
-      slotsByProvider={slotsByProvider}
-      initial={date ? { date, start: pick("start", TIME), end: pick("end", TIME) } : null}
-    />
+    <PortalPage title="Find a sitter">
+      <FindBabysitter
+        // A new search in the URL starts the form over.
+        key={JSON.stringify(query)}
+        roster={roster}
+        slotsByProvider={slotsByProvider}
+        initial={date ? { date, start: pick("start", TIME), end: pick("end", TIME) } : null}
+      />
+    </PortalPage>
   );
 }

@@ -1,0 +1,478 @@
+/* Family and sitter pages: menu, page frame, and lists that fit any width. */
+
+/* ---------- Shell ---------- */
+.shell {
+  display: flex;
+  min-height: 100vh;
+  background: #fafaf7;
+}
+.shell-main {
+  flex-grow: 1;
+  min-width: 0;
+  padding: 30px 36px 48px;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  width: 232px;
+  height: 100vh;
+  flex-shrink: 0;
+  padding: 20px 14px 14px;
+  background: #fff;
+  border-right: 1px solid var(--border-soft);
+}
+.sidebar-logo {
+  display: flex;
+  padding-left: 10px;
+}
+.sidebar-nav {
+  grid-column: 1 / -1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 20px;
+}
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #3a3f35;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.sidebar .nav-item {
+  width: 100%;
+}
+.nav-item:hover {
+  background: #f1f4ea;
+  color: var(--forest);
+}
+.nav-item--active,
+.nav-item--active:hover {
+  background: var(--green-tab);
+  color: var(--forest);
+}
+.nav-count,
+.bell-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mauve);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.nav-count {
+  margin-left: auto;
+}
+
+/* ---------- Notifications and account ---------- */
+.bell {
+  position: relative;
+  display: flex;
+  padding: 9px;
+  border-radius: 8px;
+  color: #3a3f35;
+}
+.bell:hover {
+  background: #f1f4ea;
+}
+.bell-count {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.account {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+.account:hover {
+  background: #f1f4ea;
+}
+.account-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--green-pale);
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 700;
+}
+.account--active .account-avatar {
+  background: var(--green-tab);
+}
+.account-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.account-name small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-modal);
+}
+.popover--account {
+  bottom: 72px;
+  left: 14px;
+  width: 204px;
+  padding: 6px;
+}
+.popover--notices {
+  top: 68px;
+  left: 14px;
+  width: 360px;
+  max-height: min(560px, calc(100dvh - 90px));
+  overflow-y: auto;
+  color: var(--ink);
+}
+.popover--notices h2 {
+  padding: 16px 16px 10px;
+  font-size: 16px;
+}
+.popover--notices p {
+  padding: 0 16px 18px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #555;
+}
+.notice-row {
+  display: block;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.notice-row:hover {
+  background: #f1f4ea;
+  color: var(--ink);
+}
+.notice-row--new {
+  background: var(--green-row);
+  font-weight: 600;
+}
+.notice-row time {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #666;
+}
+.sidebar :focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
+
+/* ---------- Page frame ---------- */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1160px;
+  margin: 0 auto;
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+.page-head h1 {
+  font-family: var(--font-outfit), "Arial Narrow", Arial, sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.page-aside {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.page-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 20px;
+}
+.page-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.page-split .page-col {
+  gap: 20px;
+}
+
+/* ---------- Lists ----------
+   Columns when there's room. In the rail or on a phone, each row stacks. */
+.list {
+  container-type: inline-size;
+}
+.list-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.list-label {
+  display: none;
+}
+.list-actions {
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+}
+.list--small .table {
+  font-size: 14px;
+}
+.list--bookings :is(.thead, .trow) {
+  grid-template-columns: 1.3fr 1.4fr 1.5fr 40px;
+}
+.list--acting :is(.thead, .trow) {
+  grid-template-columns: 1.3fr 1.4fr 1.5fr 40px 130px;
+}
+.list--sitters :is(.thead, .trow) {
+  grid-template-columns: 2.4fr 0.6fr 0.7fr 200px;
+}
+.list--weekly :is(.thead, .trow) {
+  grid-template-columns: 0.6fr 1.4fr 0.9fr 0.9fr 0.9fr 40px;
+}
+.list--dated :is(.thead, .trow) {
+  grid-template-columns: 0.8fr 1.4fr 1fr 40px;
+}
+@container (max-width: 580px) {
+  .list .thead {
+    display: none;
+  }
+  .list-label {
+    display: inline;
+  }
+  .list .trow {
+    padding: 12px;
+    row-gap: 3px;
+    column-gap: 10px;
+  }
+
+  .list--bookings .trow {
+    grid-template-columns: 1fr auto;
+  }
+  .list--acting .trow {
+    grid-template-columns: 1fr auto auto;
+  }
+  .list--bookings .trow > * {
+    grid-column: 1;
+  }
+  .list--bookings .list-main {
+    order: -1;
+    font-weight: 600;
+  }
+  .list--bookings .trow > :nth-child(4) {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .list--bookings .trow > :nth-child(5) {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+  }
+
+  .list--sitters .trow {
+    grid-template-columns: auto auto 1fr;
+    row-gap: 10px;
+  }
+  .list--sitters .list-main {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+  }
+  .list--sitters .list-actions {
+    justify-content: flex-end;
+  }
+
+  .list--weekly .trow,
+  .list--dated .trow {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    padding-right: 56px;
+    column-gap: 5px;
+    font-size: 14px;
+  }
+  .list--weekly .trow > :nth-child(-n + 2),
+  .list--dated .trow > :nth-child(-n + 2) {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .list--weekly .trow > :nth-child(2),
+  .list--dated .trow > :nth-child(2) {
+    flex: 1 0 60%;
+  }
+  .list--weekly .trow > :nth-child(5) {
+    flex-basis: 100%;
+  }
+  .list--weekly .icon-btn,
+  .list--dated .icon-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+  }
+}
+
+/* ---------- Find a sitter, profiles ---------- */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 20px;
+  margin-bottom: 20px;
+}
+.filter-row label {
+  display: block;
+}
+.filter-row .btn-block {
+  width: auto;
+  padding: 8px 28px;
+}
+.profile-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr);
+  gap: 32px;
+  width: 100%;
+  align-items: start;
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1140px) {
+  .page-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page-split .page-col {
+    display: contents;
+  }
+  /* Whatever needs an answer comes before old bookings. */
+  .page-last {
+    order: 1;
+  }
+}
+@media (max-width: 820px) {
+  .shell {
+    flex-direction: column;
+  }
+  .shell-main {
+    padding: 20px 16px 96px;
+  }
+  .sidebar {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    height: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .sidebar-logo {
+    margin-right: auto;
+    padding-left: 4px;
+  }
+  .sidebar-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    flex-direction: row;
+    gap: 0;
+    margin: 0;
+    padding: 6px 6px 8px;
+    background: #fff;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar-nav .nav-item {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 2px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .sidebar-nav .nav-count {
+    position: absolute;
+    top: 1px;
+    left: calc(50% + 6px);
+    min-width: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+  .account {
+    width: auto;
+    padding: 4px;
+  }
+  .account-name {
+    display: none;
+  }
+  .popover--account {
+    top: 62px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+  }
+  .popover--notices {
+    top: 62px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100dvh - 150px);
+  }
+}
+@media (max-width: 700px) {
+  .profile-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .content-box {
+    padding: 14px;
+  }
+}

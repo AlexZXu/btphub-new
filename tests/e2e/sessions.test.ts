@@ -31,7 +31,7 @@ describe("staying logged in", () => {
     const later = await halfAnHourLater(family.client);
     const page = await later.open("/home/customer/bookings?tab=past");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("Past Bookings");
+    expect(page.text).toMatch(/tab--selected[^>]*>Past</);
     expect(page.trail).toHaveLength(3);
     expect(page.trail[2]).toBe("/home/customer/bookings?tab=past");
   });

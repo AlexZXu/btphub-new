@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import PortalPage from "@/components/PortalPage";
 import { getViewer } from "@/lib/data";
 import { yearsSince } from "@/lib/time";
 import type { INeighborhood } from "@/models";
@@ -10,7 +11,7 @@ export default async function ProviderProfilePage() {
   const p = viewer.provider;
 
   return (
-    <div style={{ display: "flex", justifyContent: "center", height: "100%" }}>
+    <PortalPage title="Your profile">
       <ProfileCard
         profile={{
           firstName: viewer.session.firstName,
@@ -33,6 +34,6 @@ export default async function ProviderProfilePage() {
           },
         }}
       />
-    </div>
+    </PortalPage>
   );
 }

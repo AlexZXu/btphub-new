@@ -54,6 +54,10 @@ few weeks. The neighborhoods and states come from the old qa.btphub.com
   provider app (`/home/provider/*`), admin (`/admin/*`), and the API under
   `src/app/api/*`.
 - `src/models/` — Mongoose schemas.
+- `src/components/PortalShell.tsx` — the menu around every family and sitter page:
+  a sidebar on wide screens, a top bar and bottom tabs on phones. `PortalPage.tsx`
+  is the title, main column and optional right rail inside it. Styles are in
+  `src/app/portal.css`.
 - `src/lib/api.ts` — `route()` and `memberRoute()`, which every API route uses
   for login, role, input checks (`schemas.ts`), attempt limits and errors.
 - `src/lib/client-api.ts` — `api()`, which every form uses to call them.

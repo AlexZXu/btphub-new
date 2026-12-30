@@ -7,7 +7,7 @@ function InfoCol({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 2 }}>{label}</div>
-      <div className="font-serif" style={{ fontSize: 15 }}>{value}</div>
+      <div style={{ fontSize: 15 }}>{value}</div>
     </div>
   );
 }

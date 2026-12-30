@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
+import PortalPage from "@/components/PortalPage";
 import Tabs from "@/components/Tabs";
 import { getAvailabilityRules, getViewer } from "@/lib/data";
 import AvailabilitiesManager from "./AvailabilitiesManager";
 
 const TABS = [
-  { key: "recurring", label: "Recurring Availabilities" },
-  { key: "oneTime", label: "One-Time Availabilities" },
-  { key: "exclusion", label: "Exclusions" },
+  { key: "recurring", label: "Every week" },
+  { key: "oneTime", label: "One time" },
+  { key: "exclusion", label: "Time off" },
 ];
 
 export default async function ProviderAvailabilitiesPage({
@@ -21,13 +22,12 @@ export default async function ProviderAvailabilitiesPage({
   const rules = await getAvailabilityRules(String(viewer.provider._id));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <PortalPage title="Availability">
       <Tabs tabs={TABS} selected={active.key} basePath="/home/provider/availabilities" />
       <AvailabilitiesManager
         kind={active.key as "recurring" | "oneTime" | "exclusion"}
-        title={active.label}
         rules={rules.filter((r) => r.kind === active.key)}
       />
-    </div>
+    </PortalPage>
   );
 }

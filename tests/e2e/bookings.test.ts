@@ -116,16 +116,17 @@ describe("what each page shows", () => {
     const declined = (await otherFamily.client.open("/home/customer/bookings?tab=declined")).text;
     expect(declined).toContain("Declined");
     expect(declined).toContain("No answer");
+    expect(declined).toContain("9 AM to 11 AM");
     expect(declined).toContain(`/home/customer/find?date=${day(14)}`);
     const requested = (await otherFamily.client.open("/home/customer/bookings?tab=requested")).text;
-    expect(requested).not.toContain("9:00 AM");
+    expect(requested).not.toContain("9 AM to 11 AM");
   });
 
   test("house notes reach a sitter only after they accept", async () => {
     const { _id: neighborhood } = await newNeighborhood();
     const [f, s] = await Promise.all([newFamily({ neighborhood }), newSitter({ neighborhood })]);
     const b = await newBooking(f, s);
-    expect((await s.client.open("/home/provider/pending")).text).not.toContain("under the frog");
+    expect((await s.client.open("/home/provider/bookings?tab=requests")).text).not.toContain("under the frog");
     await act(s, b._id, "accept");
     expect((await s.client.open("/home/provider/bookings")).text).toContain("under the frog");
     await Booking.updateOne({ _id: b._id }, { $set: { date: day(-1) } });
@@ -139,8 +140,8 @@ describe("what each page shows", () => {
     const [f, s] = await Promise.all([newFamily({ neighborhood }), newSitter({ neighborhood })]);
     await Promise.all([1, 2, 3, 4, 5, 6].map((h) => newBooking(f, s, { date: day(-h * 7), startTime: `0${h}:11`, endTime: "10:00", status: "accepted" })));
     const { text } = await f.client.open("/home/customer");
-    for (const h of [1, 2, 3, 4]) expect(text).toContain(`>${h}:11 AM<`);
-    for (const h of [5, 6]) expect(text).not.toContain(`>${h}:11 AM<`);
+    for (const h of [1, 2, 3, 4]) expect(text).toContain(`>${h}:11 AM to 10 AM<`);
+    for (const h of [5, 6]) expect(text).not.toContain(`>${h}:11 AM to 10 AM<`);
   });
 
   test("families waiting for approval see totals but no sitters", async () => {

@@ -59,7 +59,7 @@ export const POST = memberRoute(["customer"], { body: bookingSchema }, async ({ 
     type: "booking",
     subject: "New babysitting request",
     text: `${session.firstName} asked if you can sit ${describeBooking(body)}.`,
-    href: "/home/provider/pending",
+    href: "/home/provider/bookings?tab=requests",
   });
   return created(booking._id);
 });

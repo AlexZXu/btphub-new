@@ -9,19 +9,17 @@ import { api } from "@/lib/client-api";
 import { PencilIcon } from "@/components/icons";
 import { WEEKDAYS, formatDate, formatTime, fromTime24 } from "@/lib/format";
 
-const SINGLE_LABEL: Record<string, string> = {
-  recurring: "Recurring",
-  oneTime: "One-Time",
-  exclusion: "Exclusion",
+const NAME = {
+  recurring: "weekly hours",
+  oneTime: "one-time hours",
+  exclusion: "time off",
 };
 
 export default function AvailabilitiesManager({
   kind,
-  title,
   rules,
 }: {
   kind: "recurring" | "oneTime" | "exclusion";
-  title: string;
   rules: AvailabilityRow[];
 }) {
   const router = useRouter();
@@ -37,7 +35,6 @@ export default function AvailabilitiesManager({
   const [busy, setBusy] = useState(false);
 
   const isRecurring = kind === "recurring";
-  const cols = isRecurring ? "0.7fr 1.2fr 0.7fr 0.7fr 0.9fr 40px" : "0.8fr 1fr 1fr 40px";
 
   function beginNew() {
     setEditing("new");
@@ -97,10 +94,9 @@ export default function AvailabilitiesManager({
   }
 
   return (
-    <div className="content-box" style={{ justifyContent: "space-between", gap: 20 }}>
-      <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-        <div className="content-title">{title}</div>
-        <div className="thead" style={{ gridTemplateColumns: cols }}>
+    <div className="content-box" style={{ gap: 20 }}>
+      <div className={"list " + (isRecurring ? "list--weekly" : "list--dated")}>
+        <div className="thead">
           <div>Weekday</div>
           <div>Time</div>
           {isRecurring ? (
@@ -121,7 +117,7 @@ export default function AvailabilitiesManager({
             </div>
           ) : null}
           {rules.map((r) => (
-            <div key={r.id} className="trow" style={{ gridTemplateColumns: cols }}>
+            <div key={r.id} className="trow">
               <div>
                 {isRecurring
                   ? `${WEEKDAYS[r.weekday ?? 0].slice(0, 3)}.`
@@ -134,9 +130,9 @@ export default function AvailabilitiesManager({
               </div>
               {isRecurring ? (
                 <>
-                  <div>{r.startDate ? formatDate(r.startDate) : "—"}</div>
-                  <div>{r.endDate ? formatDate(r.endDate) : "—"}</div>
-                  <div style={{ textTransform: "capitalize" }}>{r.repeats ?? "weekly"}</div>
+                  <div><span className="list-label">From </span>{r.startDate ? formatDate(r.startDate) : "—"}</div>
+                  <div><span className="list-label">to </span>{r.endDate ? formatDate(r.endDate) : "—"}</div>
+                  <div>{r.repeats === "biweekly" ? "Every 2 weeks" : "Every week"}</div>
                 </>
               ) : (
                 <div>{r.date ? formatDate(r.date) : "—"}</div>
@@ -150,14 +146,12 @@ export default function AvailabilitiesManager({
       </div>
 
       <button onClick={beginNew} className="btn-block">
-        Add New {SINGLE_LABEL[kind]}
+        Add {NAME[kind]}
       </button>
 
       {editing ? (
         <Modal
-          title={`${editing === "new" ? (kind === "recurring" ? "Create" : "New") : "Edit"} ${
-            kind === "recurring" ? "Recurring Availability" : kind === "oneTime" ? "Time Block" : "Exclusion"
-          }`}
+          title={`${editing === "new" ? "Add" : "Edit"} ${NAME[kind]}`}
           onClose={() => setEditing(null)}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", fontWeight: 600 }}>

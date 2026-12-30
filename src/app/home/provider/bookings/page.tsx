@@ -1,14 +1,16 @@
 import { redirect } from "next/navigation";
+import PortalPage from "@/components/PortalPage";
 import Tabs from "@/components/Tabs";
 import BookingTable from "@/components/BookingTable";
 import AwaitingApproval from "@/components/AwaitingApproval";
 import { type BookingScope, getBookings, getViewer } from "@/lib/data";
 
-const TABS: { key: string; label: string; scope: BookingScope; actions?: "cancel" | "review" | "rebook" }[] = [
-  { key: "upcoming", label: "Upcoming Bookings", scope: "upcoming", actions: "cancel" },
-  { key: "past", label: "Past Bookings", scope: "past" },
-  { key: "declined", label: "Declined Bookings", scope: "declined" },
-  { key: "cancelled", label: "Cancelled Bookings", scope: "cancelled" },
+const TABS: { key: string; label: string; scope: BookingScope; actions?: "cancel" | "answer" }[] = [
+  { key: "upcoming", label: "Upcoming", scope: "upcoming", actions: "cancel" },
+  { key: "requests", label: "Requests", scope: "pending", actions: "answer" },
+  { key: "past", label: "Past", scope: "past" },
+  { key: "declined", label: "Declined", scope: "declined" },
+  { key: "cancelled", label: "Cancelled", scope: "cancelled" },
 ];
 
 export default async function ProviderBookingsPage({
@@ -24,17 +26,16 @@ export default async function ProviderBookingsPage({
   const rows = await getBookings("provider", String(viewer.provider._id), active.scope);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <PortalPage title="Bookings">
       <Tabs tabs={TABS} selected={active.key} basePath="/home/provider/bookings" />
       <div className="content-box">
-        <div className="content-title">{active.label}</div>
         <BookingTable
           rows={rows}
           who="provider"
-          showStatus={active.key !== "past" && active.key !== "cancelled"}
+          showStatus={active.key === "upcoming" || active.key === "declined"}
           actions={active.actions}
         />
       </div>
-    </div>
+    </PortalPage>
   );
 }

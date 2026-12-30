@@ -100,33 +100,28 @@ export default function FindBabysitter({
   const labelStyle: React.CSSProperties = { fontWeight: 500, fontSize: 14 };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <div className="tabs">
-        <div className="tab tab--selected">Book a Babysitter</div>
-      </div>
+    <>
       <div className="content-box">
-        <div className="content-title">Book a Babysitter</div>
-
-        <div style={{ display: "flex", justifyContent: "center", gap: 25, margin: "0 auto", width: "100%", maxWidth: 1000 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
-            <div style={labelStyle}>Booking Date</div>
-            <input type="date" className="form-input" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} />
+        <div className="filter-row">
+          <div style={{ flex: 1, minWidth: 170 }}>
+            <label style={labelStyle} htmlFor="filter-date">Date</label>
+            <input id="filter-date" type="date" className="form-input" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} />
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={labelStyle}>Booking Time</div>
+          <div>
+            <div style={labelStyle}>Time</div>
             <TimeRangeFields start={fStart} end={fEnd} onStart={setFStart} onEnd={setFEnd} />
           </div>
+          <button className="btn-block" onClick={applyFilter}>
+            Filter
+          </button>
         </div>
-        <button className="btn-block" style={{ width: "90%", margin: "10px auto 0" }} onClick={applyFilter}>
-          Filter
-        </button>
 
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 18 }}>
-          <div className="thead" style={{ gridTemplateColumns: "2.4fr 0.8fr 0.8fr 220px" }}>
-            <div>Provider Name</div>
+        <div className="list list--sitters">
+          <div className="thead">
+            <div>Name</div>
             <div>Age</div>
-            <div>Ask</div>
-            <div>Actions</div>
+            <div>Per hour</div>
+            <div />
           </div>
           <div className="table">
             {list.length === 0 ? (
@@ -135,8 +130,8 @@ export default function FindBabysitter({
               </div>
             ) : null}
             {list.map((p) => (
-              <div key={p.id} className="trow" style={{ gridTemplateColumns: "2.4fr 0.8fr 0.8fr 220px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div key={p.id} className="trow">
+                <div className="list-main" style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <div
                     style={{
                       width: 30,
@@ -160,9 +155,9 @@ export default function FindBabysitter({
                     {p.headline ? <div style={{ fontSize: 13, color: "#6b6b6b" }}>{p.headline}</div> : null}
                   </div>
                 </div>
-                <div>{p.age}</div>
-                <div>{p.rates.length ? `$${p.askRate}` : "Not set"}</div>
-                <div style={{ display: "flex", gap: 15 }}>
+                <div><span className="list-label">Age </span>{p.age}</div>
+                <div>{p.rates.length ? <>${p.askRate}<span className="list-label">/hr</span></> : "Not set"}</div>
+                <div className="list-actions">
                   <button className="btn-action" onClick={() => setProfileOf(p)}>
                     View Profile
                   </button>
@@ -200,7 +195,7 @@ export default function FindBabysitter({
           {reqOk ? (
             <div style={{ padding: "16px 0", textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: 16 }}>
-                We&apos;ll email you when {requestOf.firstName} answers. Until then it&apos;s under Requested Bookings.
+                We&apos;ll email you when {requestOf.firstName} answers. Until then it&apos;s on your Bookings page, under Requested.
               </div>
               <button className="btn-action" onClick={closeRequest}>
                 Close
@@ -261,7 +256,7 @@ export default function FindBabysitter({
           )}
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -276,8 +271,8 @@ function PublicProfile({ provider, slots }: { provider: ProviderCard; slots: Sch
     kind: s.kind,
   }));
   return (
-    <div style={{ display: "flex", width: "100%", gap: 32, padding: 10 }}>
-      <div style={{ flex: 0.9, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+    <div className="profile-split" style={{ padding: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         <div
           style={{
             width: 150,
@@ -321,7 +316,7 @@ function PublicProfile({ provider, slots }: { provider: ProviderCard; slots: Sch
           ))}
         </div>
       </div>
-      <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {tab === "info" ? (
           <>
             <div style={{ display: "flex", gap: 25 }}>

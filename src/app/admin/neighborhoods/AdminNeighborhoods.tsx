@@ -114,7 +114,7 @@ export default function AdminNeighborhoods({
       <div style={{ display: "flex", flexDirection: "column" }}>
         {list.map((n) => (
           <div key={n.id} className="admin-row" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-            <div className="font-serif" style={{ fontSize: 26 }}>
+            <div className="font-display" style={{ fontSize: 26 }}>
               {n.name}
             </div>
             <div className="admin-rule" />

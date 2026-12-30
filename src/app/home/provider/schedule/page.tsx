@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import CalendarMonth from "@/components/CalendarMonth";
+import PortalPage from "@/components/PortalPage";
 import { getCalendarEvents, getViewer } from "@/lib/data";
 
 export default async function ProviderSchedulePage() {
@@ -7,10 +8,10 @@ export default async function ProviderSchedulePage() {
   if (!viewer?.provider) redirect("/login");
   const events = await getCalendarEvents("provider", String(viewer.provider._id));
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <div className="dash-card" style={{ flex: 1 }}>
+    <PortalPage title="Calendar">
+      <div className="dash-card">
         <CalendarMonth events={events} size="full" mode="provider" showRecurringLink />
       </div>
-    </div>
+    </PortalPage>
   );
 }

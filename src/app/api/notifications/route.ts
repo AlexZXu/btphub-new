@@ -1,10 +1,8 @@
 import { memberRoute } from "@/lib/api";
-import { listNotifications } from "@/lib/community";
+import { getPortalStatus } from "@/lib/portal";
 import { Notification } from "@/models";
 
-export const GET = memberRoute(["customer", "provider", "admin"], {}, async ({ session }) => ({
-  notifications: await listNotifications(session.userId),
-}));
+export const GET = memberRoute(["customer", "provider", "admin"], {}, async () => ({ ...(await getPortalStatus()) }));
 
 /** Marks everything as read. */
 export const PATCH = memberRoute(["customer", "provider", "admin"], {}, async ({ session }) => {

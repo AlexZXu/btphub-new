@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { BookingRow } from "@/lib/data";
-import { formatDate, formatTime, weekdayShort } from "@/lib/format";
+import { formatDate, formatTime, formatTimeCompact, weekdayShort } from "@/lib/format";
 import { OpenIcon } from "@/components/icons";
 import Modal from "@/components/Modal";
 import { api } from "@/lib/client-api";
@@ -122,12 +122,14 @@ export default function BookingTable({
   size = "normal",
   actions,
   showStatus = false,
+  empty = "No bookings here yet",
 }: {
   rows: BookingRow[];
   who: "customer" | "provider";
   size?: "small" | "normal";
   actions?: "answer" | "cancel" | "review" | "rebook";
   showStatus?: boolean;
+  empty?: string;
 }) {
   const router = useRouter();
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -136,8 +138,6 @@ export default function BookingTable({
   const [busy, setBusy] = useState(false);
 
   const counterLabel = who === "provider" ? "Customer" : "Babysitter";
-  const cols = `0.8fr 1.2fr 1fr 1fr 1.7fr ${size === "small" ? "30px" : "40px"}${actions ? " 130px" : ""}`;
-  const fontSize = size === "small" ? 14 : 15;
 
   function open(id: string) {
     setError("");
@@ -162,61 +162,61 @@ export default function BookingTable({
   const acting = rows.find((r) => r.id === actingId);
 
   if (rows.length === 0) {
-    return <div className="empty-state">No bookings here yet</div>;
+    return <div className="empty-state">{empty}</div>;
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column" }}>
-      <div className="thead" style={{ gridTemplateColumns: cols }}>
-        <div>Day</div>
-        <div>Date</div>
-        <div>Start</div>
-        <div>End</div>
-        <div>{counterLabel}</div>
-        <div />
-        {actions ? <div /> : null}
-      </div>
-      <div className="table" style={{ fontSize }}>
-        {rows.map((r) => (
-          <div key={r.id} className="trow" style={{ gridTemplateColumns: cols }}>
-            <div>{weekdayShort(r.date)}</div>
-            <div>{formatDate(r.date)}</div>
-            <div>{formatTime(r.startTime)}</div>
-            <div>{formatTime(r.endTime)}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {who === "provider" ? r.customerName : r.providerName}
-              {showStatus ? <StatusChip status={r.status} /> : null}
+    <>
+      <div className={`list list--bookings${actions ? " list--acting" : ""}${size === "small" ? " list--small" : ""}`}>
+        <div className="thead">
+          <div>Date</div>
+          <div>Time</div>
+          <div>{counterLabel}</div>
+        </div>
+        <div className="table">
+          {rows.map((r) => (
+            <div key={r.id} className="trow">
+              <div>
+                {weekdayShort(r.date)} {formatDate(r.date)}
+              </div>
+              <div>
+                {formatTimeCompact(r.startTime)} to {formatTimeCompact(r.endTime)}
+              </div>
+              <div className="list-main">
+                {who === "provider" ? r.customerName : r.providerName}
+                {showStatus ? <StatusChip status={r.status} /> : null}
+              </div>
+              <button className="icon-btn" onClick={() => setDetailsId(r.id)} aria-label="Booking details">
+                <OpenIcon size={size === "small" ? 15 : 19} />
+              </button>
+              {actions === "answer" ? (
+                <button className="btn-action" onClick={() => open(r.id)}>
+                  Accept/Deny
+                </button>
+              ) : actions === "cancel" ? (
+                <button className="btn-danger" style={{ padding: "3px 10px", fontSize: 13 }} onClick={() => open(r.id)}>
+                  Cancel
+                </button>
+              ) : actions === "review" && r.canReview ? (
+                <button className="btn-action" onClick={() => open(r.id)}>
+                  Leave a review
+                </button>
+              ) : actions === "review" && r.review ? (
+                <span aria-label={`You gave ${r.review.rating} of 5 stars`}>{"★".repeat(r.review.rating)}</span>
+              ) : actions === "rebook" ? (
+                <Link
+                  className="btn-action"
+                  style={{ textAlign: "center" }}
+                  href={`/home/customer/find?date=${r.date}&start=${r.startTime}&end=${r.endTime}`}
+                >
+                  Other sitters
+                </Link>
+              ) : actions ? (
+                <div />
+              ) : null}
             </div>
-            <button className="icon-btn" onClick={() => setDetailsId(r.id)} aria-label="Booking details">
-              <OpenIcon size={size === "small" ? 15 : 19} />
-            </button>
-            {actions === "answer" ? (
-              <button className="btn-action" onClick={() => open(r.id)}>
-                Accept/Deny
-              </button>
-            ) : actions === "cancel" ? (
-              <button className="btn-danger" style={{ padding: "3px 10px", fontSize: 13 }} onClick={() => open(r.id)}>
-                Cancel
-              </button>
-            ) : actions === "review" && r.canReview ? (
-              <button className="btn-action" onClick={() => open(r.id)}>
-                Leave a review
-              </button>
-            ) : actions === "review" && r.review ? (
-              <span aria-label={`You gave ${r.review.rating} of 5 stars`}>{"★".repeat(r.review.rating)}</span>
-            ) : actions === "rebook" ? (
-              <Link
-                className="btn-action"
-                style={{ textAlign: "center" }}
-                href={`/home/customer/find?date=${r.date}&start=${r.startTime}&end=${r.endTime}`}
-              >
-                Other sitters
-              </Link>
-            ) : actions ? (
-              <div />
-            ) : null}
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {details ? (
@@ -261,6 +261,6 @@ export default function BookingTable({
           </div>
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }

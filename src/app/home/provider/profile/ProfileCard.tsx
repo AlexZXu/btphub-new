@@ -62,20 +62,8 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
   const { bio, phone, headline, schoolYear, minKidAge, skills, certifications } = profile.editable;
 
   return (
-    <div
-      style={{
-        background: "var(--surface)",
-        padding: 28,
-        borderRadius: 10,
-        border: "1px solid var(--border-soft)",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
-        width: "100%",
-        display: "flex",
-        gap: 32,
-        alignItems: "flex-start",
-      }}
-    >
-      <div style={{ flex: 0.9, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+    <div className="content-box profile-split">
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         <div
           style={{
             width: 170,
@@ -125,7 +113,7 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
         </div>
       </div>
 
-      <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {editingProfile ? (
           <SitterProfileForm initial={profile.editable} onClose={() => setEditingProfile(false)} />
         ) : tab === "info" ? (

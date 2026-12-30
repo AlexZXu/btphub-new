@@ -1,15 +1,16 @@
 import { redirect } from "next/navigation";
+import PortalPage from "@/components/PortalPage";
 import Tabs from "@/components/Tabs";
 import BookingTable from "@/components/BookingTable";
 import AwaitingApproval from "@/components/AwaitingApproval";
 import { type BookingScope, getBookings, getViewer } from "@/lib/data";
 
 const TABS: { key: string; label: string; scope: BookingScope; actions?: "cancel" | "review" | "rebook" }[] = [
-  { key: "upcoming", label: "Upcoming Bookings", scope: "upcoming", actions: "cancel" },
-  { key: "requested", label: "Requested Bookings", scope: "pending", actions: "cancel" },
-  { key: "past", label: "Past Bookings", scope: "past", actions: "review" },
-  { key: "declined", label: "Declined Bookings", scope: "declined", actions: "rebook" },
-  { key: "cancelled", label: "Cancelled Bookings", scope: "cancelled" },
+  { key: "upcoming", label: "Upcoming", scope: "upcoming", actions: "cancel" },
+  { key: "requested", label: "Requested", scope: "pending", actions: "cancel" },
+  { key: "past", label: "Past", scope: "past", actions: "review" },
+  { key: "declined", label: "Declined", scope: "declined", actions: "rebook" },
+  { key: "cancelled", label: "Cancelled", scope: "cancelled" },
 ];
 
 export default async function CustomerBookingsPage({
@@ -25,10 +26,9 @@ export default async function CustomerBookingsPage({
   const rows = await getBookings("customer", String(viewer.customer._id), active.scope);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <PortalPage title="Bookings">
       <Tabs tabs={TABS} selected={active.key} basePath="/home/customer/bookings" />
       <div className="content-box">
-        <div className="content-title">{active.label}</div>
         <BookingTable
           rows={rows}
           who="customer"
@@ -36,6 +36,6 @@ export default async function CustomerBookingsPage({
           actions={active.actions}
         />
       </div>
-    </div>
+    </PortalPage>
   );
 }

@@ -787,7 +787,7 @@ export async function seedExtras(): Promise<void> {
       { user: userOf("Alex Xu")._id, type: "join-request", text: `Tessa Morgan wants to join ${WAITING.neighborhood} as a family.`, href: "/home/customer/neighbors" },
       { user: userOf("Alex Xu")._id, type: "message", text: "Sofia sent you a message about a booking.", href: "/home/customer/bookings" },
       { user: userOf("Jake Thompson")._id, type: "review", text: "Maya left you a 5-star review.", href: "/home/provider/profile", readAt: new Date() },
-      { user: userOf("Jake Thompson")._id, type: "booking", text: "Ethan asked if you can sit on Saturday.", href: "/home/provider/pending" },
+      { user: userOf("Jake Thompson")._id, type: "booking", text: "Ethan asked if you can sit on Saturday.", href: "/home/provider/bookings?tab=requests" },
     ]);
   }
 }

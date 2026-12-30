@@ -36,12 +36,12 @@ export default function StateList({ states }: { states: StateRow[] }) {
       {states.map((s) => (
         <div key={s.code} className="admin-row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: 48, alignItems: "center" }}>
-            <div className="font-serif" style={{ fontSize: 20, minWidth: 48 }}>
+            <div className="font-display" style={{ fontSize: 20, minWidth: 48 }}>
               {s.code}
             </div>
             <div>
               <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 2 }}>Full Name</div>
-              <div className="font-serif" style={{ fontSize: 15 }}>{s.name}</div>
+              <div style={{ fontSize: 15 }}>{s.name}</div>
             </div>
             <div>
               <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 2 }}>Min Hourly Wage</div>
@@ -53,7 +53,7 @@ export default function StateList({ states }: { states: StateRow[] }) {
                   onChange={(e) => setWage(e.target.value.replace(/[^\d.]/g, ""))}
                 />
               ) : (
-                <div className="font-serif" style={{ fontSize: 15 }}>${s.minHourlyWage.toFixed(2)}</div>
+                <div style={{ fontSize: 15 }}>${s.minHourlyWage.toFixed(2)}</div>
               )}
             </div>
           </div>

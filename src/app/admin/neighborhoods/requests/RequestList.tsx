@@ -44,7 +44,7 @@ export default function RequestList({ requests }: { requests: RequestRow[] }) {
       {requests.map((r) => (
         <div key={r.id} className="admin-row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <div className="font-serif" style={{ fontSize: 22 }}>
+            <div className="font-display" style={{ fontSize: 22 }}>
               {r.neighborhoodName}
             </div>
             <div className="admin-rule" />

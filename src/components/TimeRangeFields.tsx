@@ -49,7 +49,7 @@ function PartFields({
   );
 }
 
-/** hh:mm AM/PM — hh:mm AM/PM row used by every time-block form. */
+/** hh:mm AM/PM to hh:mm AM/PM, used by every time-block form. */
 export default function TimeRangeFields({
   start,
   end,
@@ -62,9 +62,9 @@ export default function TimeRangeFields({
   onEnd: (v: TimeParts) => void;
 }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#222c39" }}>
+    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px 4px", color: "#222c39" }}>
       <PartFields value={start} onChange={onStart} />
-      <span style={{ fontWeight: 700, padding: "0 4px" }}>—</span>
+      <span style={{ padding: "0 4px" }}>to</span>
       <PartFields value={end} onChange={onEnd} />
     </div>
   );

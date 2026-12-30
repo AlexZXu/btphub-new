@@ -85,7 +85,3 @@ textarea {
 .font-display {
   font-family: var(--font-outfit), "Arial Narrow", Arial, sans-serif;
 }
-
-.font-serif {
-  font-family: var(--font-merriweather), Georgia, serif;
-}

@@ -13,6 +13,17 @@ export function formatDate(date: string): string {
   return dayjs(date).format("MMM. D, YYYY");
 }
 
+/** "Just now", "5 min ago", "3 hr ago", "2 days ago", then "Sep. 9" */
+export function timeAgo(iso: string): string {
+  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} hr ago`;
+  const days = Math.floor(minutes / (24 * 60));
+  if (days < 7) return days === 1 ? "1 day ago" : `${days} days ago`;
+  return dayjs(iso).format("MMM. D");
+}
+
 /** "16:00" -> "4:00 PM" */
 export function formatTime(time: string): string {
   return dayjs(`2000-01-01 ${time}`).format("h:mm A");

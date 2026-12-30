@@ -119,73 +119,71 @@ export default function CalendarMonth({
     router.refresh();
   }
 
-  const pillFont = size === "small" ? 10 : 11;
-  const cellMin = size === "small" ? 50 : 96;
-
   return (
-    <div className="cal" style={{ padding: size === "small" ? 8 : 16, height: "100%" }}>
-      <div className="cal-selector" style={{ fontSize: size === "small" ? 13 : 14 }}>
-        <button className="cal-arrow" onClick={() => setMonth((m) => m.subtract(1, "month"))}>
-          &lt;
-        </button>
-        <div className="cal-month">{month.format("MMM YYYY")}</div>
-        <button className="cal-arrow" onClick={() => setMonth((m) => m.add(1, "month"))}>
-          &gt;
-        </button>
-      </div>
-      <div className="cal-weekdays" style={{ fontSize: size === "small" ? 12 : 13 }}>
-        {WEEKDAYS.map((d) => (
-          <div key={d}>{d}</div>
-        ))}
-      </div>
-      <div className="cal-grid">
-        {cells.map(({ date, inMonth }) => {
-          const iso = date.format("YYYY-MM-DD");
-          const list = byDate.get(iso) ?? [];
-          return (
-            <div
-              key={iso}
-              className={`cal-cell${inMonth ? "" : " cal-cell--out"}`}
-              style={{ minHeight: cellMin, cursor: interactive ? "pointer" : "default" }}
-              onClick={interactive ? () => setOpenDay(iso) : undefined}
-            >
-              <span className="cal-daynum" style={{ fontSize: size === "small" ? 12 : 13 }}>
-                {date.format("D")}
-              </span>
-              <div style={{ marginTop: 5 }}>
-                {list.map((e) => (
-                  <div
-                    key={e.id}
-                    className={`cal-pill ${e.type === "booking" ? "cal-pill--booking" : "cal-pill--availability"}`}
-                    style={{ fontSize: pillFont }}
-                  >
-                    {formatTimeCompact(e.startTime)} - {formatTimeCompact(e.endTime)}
-                  </div>
-                ))}
+    <>
+      <div className={`cal${size === "small" ? " cal--small" : ""}`}>
+        <div className="cal-selector">
+          <button className="cal-arrow" aria-label="Previous month" onClick={() => setMonth((m) => m.subtract(1, "month"))}>
+            &lt;
+          </button>
+          <div className="cal-month">{month.format("MMM YYYY")}</div>
+          <button className="cal-arrow" aria-label="Next month" onClick={() => setMonth((m) => m.add(1, "month"))}>
+            &gt;
+          </button>
+        </div>
+        <div className="cal-weekdays">
+          {WEEKDAYS.map((d) => (
+            <div key={d}>{d}</div>
+          ))}
+        </div>
+        <div className="cal-grid">
+          {cells.map(({ date, inMonth }) => {
+            const iso = date.format("YYYY-MM-DD");
+            const list = byDate.get(iso) ?? [];
+            return (
+              <div
+                key={iso}
+                className={`cal-cell${inMonth ? "" : " cal-cell--out"}`}
+                style={{ cursor: interactive ? "pointer" : "default" }}
+                onClick={interactive ? () => setOpenDay(iso) : undefined}
+              >
+                <span className="cal-daynum">
+                  {date.format("D")}
+                </span>
+                <div className="cal-events">
+                  {list.map((e) => (
+                    <div
+                      key={e.id}
+                      className={`cal-pill ${e.type === "booking" ? "cal-pill--booking" : "cal-pill--availability"}`}
+                    >
+                      {formatTimeCompact(e.startTime)} - {formatTimeCompact(e.endTime)}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        {showRecurringLink ? (
+          <Link
+            href="/home/provider/availabilities"
+            style={{
+              marginTop: 12,
+              background: "#b6c78ae2",
+              padding: "7px 14px",
+              fontSize: 14,
+              color: "#0f0c0c",
+              borderRadius: 6,
+              width: "100%",
+              fontWeight: 600,
+              textAlign: "center",
+              display: "block",
+            }}
+          >
+            Change your weekly hours
+          </Link>
+        ) : null}
       </div>
-      {showRecurringLink ? (
-        <Link
-          href="/home/provider/availabilities"
-          style={{
-            marginTop: 12,
-            background: "#b6c78ae2",
-            padding: "7px 14px",
-            fontSize: 14,
-            color: "#0f0c0c",
-            borderRadius: 6,
-            width: "100%",
-            fontWeight: 600,
-            textAlign: "center",
-            display: "block",
-          }}
-        >
-          View Recurring Availabilities
-        </Link>
-      ) : null}
 
       {openDay ? (
         <Modal
@@ -283,6 +281,6 @@ export default function CalendarMonth({
           </div>
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }

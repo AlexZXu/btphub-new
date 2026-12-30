@@ -58,11 +58,6 @@
   gap: 12px 24px;
   margin-bottom: 28px;
 }
-.land-head--center {
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-}
 
 /* ---------- Hero ---------- */
 .hero-full {
@@ -119,29 +114,6 @@
   background: rgba(24, 27, 20, 0.74);
   border-radius: 22px;
   padding: 22px;
-}
-.hero-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: 20px;
-  color: #fff;
-}
-.hero-stats > div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 2px;
-}
-.hero-stats dd {
-  font-size: 24px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.hero-stats dt {
-  font-size: 13.5px;
-  line-height: 1.35;
-  color: rgba(255, 255, 255, 0.86);
 }
 .hero-login {
   font-size: 15px;
@@ -334,6 +306,8 @@
 
 /* ---------- How it works ---------- */
 .land-steps-section {
+  /* Leaves room for the hill, which scales with the page width. */
+  padding-bottom: calc(12vw + 48px);
   background: url(/bgshape.svg) no-repeat bottom / 100%;
   scroll-margin-top: 80px;
 }
@@ -357,37 +331,28 @@
 }
 .land-steps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  gap: 36px;
+  margin-top: 44px;
   list-style: none;
 }
-.land-step-card {
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 28px 26px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+.land-steps li {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 8px 48px;
+  align-items: baseline;
 }
-.land-step-card h3 {
+.land-steps h3 {
+  display: flex;
+  gap: 20px;
   font-family: var(--font-outfit), "Arial Narrow", Arial, sans-serif;
   font-weight: 600;
-  font-size: 20px;
+  font-size: 26px;
+  line-height: 1.2;
   color: var(--ink);
 }
-.land-step-num {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--green-tab);
-  color: var(--forest);
-  font-weight: 700;
-  font-size: 15px;
+.land-steps h3 span {
+  min-width: 20px;
+  color: var(--link);
 }
 
 /* ---------- Families / sitters rows ---------- */
@@ -761,12 +726,25 @@
   .nbh-cities {
     columns: 2;
   }
-  .land-steps,
+  .land-steps li,
   .rules,
   .feature-row,
   .sample,
   .faq {
     grid-template-columns: 1fr;
+  }
+  .land-steps-section {
+    padding-bottom: calc(12vw + 40px);
+  }
+  .land-steps {
+    gap: 28px;
+    margin-top: 32px;
+  }
+  .land-steps h3 {
+    font-size: 22px;
+  }
+  .land-steps .land-sub {
+    padding-left: 40px;
   }
   .feature-row,
   .sample,
@@ -810,9 +788,6 @@
   }
   .nbh-search .btn-pill {
     padding: 13px 0;
-  }
-  .hero-stats {
-    gap: 10px;
   }
   .rules {
     gap: 24px;

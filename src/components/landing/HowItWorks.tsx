@@ -21,7 +21,7 @@ export default function HowItWorks() {
   return (
     <section id="how-it-works" className="land-section land-steps-section">
       <div className="land-wrap">
-        <div className="land-head land-head--center">
+        <div className="land-head">
           <h2 className="land-h2">How it works</h2>
           <div className="land-switch" role="group" aria-label="Show steps for">
             {(["families", "sitters"] as const).map((k) => (
@@ -33,11 +33,11 @@ export default function HowItWorks() {
         </div>
         <ol className="land-steps">
           {STEPS[who].map((s, i) => (
-            <li key={s.title} className="land-step-card">
-              <div className="land-step-num" aria-hidden="true">
-                {i + 1}
-              </div>
-              <h3>{s.title}</h3>
+            <li key={s.title}>
+              <h3>
+                <span aria-hidden="true">{i + 1}</span>
+                {s.title}
+              </h3>
               <p className="land-sub">{s.text}</p>
             </li>
           ))}

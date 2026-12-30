@@ -309,14 +309,12 @@ export const getNeighborhoodSummaries = cache(async (): Promise<NeighborhoodSumm
   });
 });
 
-/** Site-wide totals for the homepage, counted from the database. */
+/** Site-wide rate range for the homepage FAQ, taken from the database. */
 export const getPublicStats = cache(async () => {
   const summaries = await getNeighborhoodSummaries();
   const staffed = summaries.filter((n) => n.sitterCount > 0);
   const rates = staffed.flatMap((n) => [n.rateMin ?? [], n.rateMax ?? []].flat());
   return {
-    neighborhoods: staffed.length,
-    sitters: staffed.reduce((sum, n) => sum + n.sitterCount, 0),
     rateMin: rates.length ? Math.min(...rates) : null,
     rateMax: rates.length ? Math.max(...rates) : null,
   };

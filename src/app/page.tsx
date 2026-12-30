@@ -24,7 +24,7 @@ export default async function LandingPage() {
     <>
       <PublicNavbar overlay />
       <main>
-        <Hero stats={stats} />
+        <Hero />
         <ServiceTiles />
         {busiest.length > 0 ? (
           <section className="land-section">

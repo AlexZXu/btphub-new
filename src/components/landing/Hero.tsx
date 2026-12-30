@@ -3,12 +3,7 @@ import Link from "next/link";
 import heroPhoto from "../../../public/hero.jpg";
 import NeighborhoodSearch from "./NeighborhoodSearch";
 
-export default function Hero({ stats }: { stats: { neighborhoods: number; sitters: number } }) {
-  const shown = [
-    { n: stats.sitters, label: stats.sitters === 1 ? "sitter" : "sitters" },
-    { n: stats.neighborhoods, label: stats.neighborhoods === 1 ? "neighborhood" : "neighborhoods" },
-  ].filter((s) => s.n > 0);
-
+export default function Hero() {
   return (
     <section className="hero-full">
       <Image
@@ -27,16 +22,6 @@ export default function Hero({ stats }: { stats: { neighborhoods: number; sitter
         </p>
         <div className="hero-panel">
           <NeighborhoodSearch />
-          {shown.length > 0 ? (
-            <dl className="hero-stats">
-              {shown.map((s) => (
-                <div key={s.label}>
-                  <dt>{s.label}</dt>
-                  <dd>{s.n.toLocaleString("en-US")}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
         </div>
         <div className="hero-login">
           Want to babysit? <Link href="/signup?role=provider">Sign up as a sitter</Link>
